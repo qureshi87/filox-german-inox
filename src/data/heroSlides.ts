@@ -1,4 +1,4 @@
-import { getProductNameFromImage } from "@/data/productName";
+import { catalogProducts } from "@/data/catalog";
 
 export type HeroSlide = {
   id: string;
@@ -7,80 +7,69 @@ export type HeroSlide = {
   subtitle: string;
   description: string;
   image: string;
+  imageWidth: number;
+  imageHeight: number;
   glow: string;
   accent: string;
   index: string;
 };
 
-export const heroSlides: HeroSlide[] = [
+const featuredProducts = [
   {
     id: "four-piece-dental-examination-set",
-    productName: getProductNameFromImage(
-      "/images/products/4-piece-dental-examination-set.png",
-    ),
     title: "Built for\nBetter Exams.",
-    subtitle: "FEATURED PRODUCT",
-    description:
-      "A practical stainless-steel set for everyday dental examinations.",
-    image: "/images/products/4-piece-dental-examination-set.png",
+    subtitle: "EVERYDAY ESSENTIAL",
+    description: "A four-piece stainless-steel set for confident daily examinations.",
     glow: "rgba(147, 164, 186, 0.31)",
     accent: "#c5d0df",
-    index: "01",
   },
   {
-    id: "universal-extraction-forceps",
-    productName: getProductNameFromImage(
-      "/images/products/universal-extraction-forceps.jpg",
-    ),
-    title: "Precision in\nEvery Extraction.",
-    subtitle: "FEATURED PRODUCT",
-    description:
-      "Purpose-built forceps with a confident grip and considered balance.",
-    image: "/images/products/universal-extraction-forceps.jpg",
+    id: "dental-restorative-instruments-set",
+    title: "Precision in\nEvery Detail.",
+    subtitle: "RESTORATIVE COLLECTION",
+    description: "Five considered instruments for careful restorative work.",
     glow: "rgba(201, 126, 62, 0.34)",
     accent: "#d99b60",
-    index: "02",
   },
   {
-    id: "straight-surgical-scissors",
-    productName: getProductNameFromImage(
-      "/images/products/straight-surgical-scissors.jpg",
-    ),
-    title: "A finer line\nof control.",
-    subtitle: "FEATURED PRODUCT",
-    description:
-      "Refined cutting instruments designed for delicate movements and a steady hand.",
-    image: "/images/products/straight-surgical-scissors.jpg",
+    id: "dental-implant-depth-gauge",
+    title: "Measure with\nConfidence.",
+    subtitle: "IMPLANT ESSENTIAL",
+    description: "A clear depth reference for precise implant procedures.",
     glow: "rgba(58, 139, 223, 0.34)",
     accent: "#78b9fa",
-    index: "03",
   },
   {
-    id: "luxating-elevator",
-    productName: getProductNameFromImage(
-      "/images/products/luxating-elevator.jpg",
-    ),
-    title: "Gentle force.\nExact placement.",
-    subtitle: "FEATURED PRODUCT",
-    description:
-      "A slim working end for controlled technique and reliable access.",
-    image: "/images/products/luxating-elevator.jpg",
+    id: "rubber-dam-frame-curved",
+    title: "A better fit\nfor isolation.",
+    subtitle: "CLINICAL CONTROL",
+    description: "A curved anatomical frame for a considered isolation setup.",
     glow: "rgba(39, 177, 142, 0.31)",
     accent: "#75d7b6",
-    index: "04",
   },
   {
-    id: "clinic-starter-pack",
-    productName: getProductNameFromImage(
-      "/images/products/clinic-starter-pack.jpg",
-    ),
-    title: "Ready for\nyour next patient.",
-    subtitle: "FEATURED PRODUCT",
-    description:
-      "A curated selection of foundational instruments for your practice.",
-    image: "/images/products/clinic-starter-pack.jpg",
+    id: "minnesota-cheek-retractor",
+    title: "See the detail.\nWork with ease.",
+    subtitle: "PRACTICE ESSENTIAL",
+    description: "A broad working profile for dependable soft-tissue access.",
     glow: "rgba(202, 166, 78, 0.31)",
     accent: "#e5c677",
-    index: "05",
   },
-];
+] as const;
+
+export const heroSlides: HeroSlide[] = featuredProducts.map((featured, index) => {
+  const product = catalogProducts.find((item) => item.id === featured.id);
+
+  if (!product) {
+    throw new Error(`Featured product "${featured.id}" is missing from the catalog.`);
+  }
+
+  return {
+    ...featured,
+    productName: product.name,
+    image: product.image,
+    imageWidth: product.imageWidth,
+    imageHeight: product.imageHeight,
+    index: String(index + 1).padStart(2, "0"),
+  };
+});

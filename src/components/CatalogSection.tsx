@@ -77,7 +77,7 @@ export default function CatalogSection() {
   return (
     <section className="catalog-section" id="catalog">
       <div className="section-topline">
-        <span>{catalogProducts.length} STARTER PRODUCTS</span>
+        <span>{catalogProducts.length} PRODUCT PHOTOS</span>
         <span>{catalogDeclaredCount} CATALOG REFERENCES</span>
       </div>
       <div className="catalog-heading-row">
@@ -136,21 +136,13 @@ export default function CatalogSection() {
                   <span className="product-number">F / {String(index + 1).padStart(2, "0")}</span>
                   {!failedImages.includes(product.id) && (
                     <Image
-                      className="product-image"
+                      className={`product-image ${product.imageRotation ? "product-image--rotated" : ""}`}
                       src={product.image}
                       alt=""
                       loading="lazy"
-                      width={
-                        product.id === "four-piece-dental-examination-set"
-                          ? 468
-                          : 640
-                      }
-                      height={
-                        product.id === "four-piece-dental-examination-set"
-                          ? 1185
-                          : 560
-                      }
-                      unoptimized
+                      width={product.imageWidth}
+                      height={product.imageHeight}
+                      sizes="(max-width: 640px) 45vw, (max-width: 900px) 30vw, 22vw"
                       onError={() => markImageFailed(product.id)}
                     />
                   )}
@@ -187,8 +179,8 @@ export default function CatalogSection() {
       )}
       <p className="catalog-disclaimer">
         Sample MXN estimates only; request a quote to confirm pricing. Showing{" "}
-        {catalogProducts.length} starter products from the {catalogDeclaredCount}-item
-        catalog. Replace each named image in public/images/products and refresh to update it.
+        {catalogProducts.length} available product photos from the {catalogDeclaredCount}-item
+        catalog.
       </p>
       <dialog
         ref={dialogRef}
@@ -235,20 +227,12 @@ export default function CatalogSection() {
                 </span>
                 {!failedImages.includes(selectedProduct.id) ? (
                   <Image
-                    className="product-dialog-image"
+                    className={`product-dialog-image ${selectedProduct.imageRotation ? "product-dialog-image--rotated" : ""}`}
                     src={selectedProduct.image}
                     alt={selectedProduct.name}
-                    width={
-                      selectedProduct.id === "four-piece-dental-examination-set"
-                        ? 468
-                        : 640
-                    }
-                    height={
-                      selectedProduct.id === "four-piece-dental-examination-set"
-                        ? 1185
-                        : 560
-                    }
-                    unoptimized
+                    width={selectedProduct.imageWidth}
+                    height={selectedProduct.imageHeight}
+                    sizes="(max-width: 640px) 80vw, 330px"
                     onError={() => markImageFailed(selectedProduct.id)}
                   />
                 ) : (

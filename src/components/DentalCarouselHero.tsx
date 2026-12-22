@@ -46,8 +46,6 @@ export default function DentalCarouselHero({
     heroSlides.findIndex((slide) => slide.id === activeProductId),
   );
   const activeSlide = heroSlides[activeIndex];
-  const isDentalExaminationSet =
-    activeSlide.id === "four-piece-dental-examination-set";
   const glowStyle = { "--slide-glow": activeSlide.glow } as CSSProperties;
 
   useEffect(() => {
@@ -157,9 +155,9 @@ export default function DentalCarouselHero({
                   className="hero-product-image"
                   src={activeSlide.image}
                   alt={activeSlide.productName}
-                  width={isDentalExaminationSet ? 468 : 640}
-                  height={isDentalExaminationSet ? 1185 : 560}
-                  unoptimized
+                  width={activeSlide.imageWidth}
+                  height={activeSlide.imageHeight}
+                  sizes="(max-width: 640px) 78vw, 40vw"
                   onLoad={() => setLoadedImageId(activeSlide.id)}
                   onError={() => setFailedImageId(activeSlide.id)}
                 />
@@ -210,6 +208,14 @@ export default function DentalCarouselHero({
                 onClick={() => onProductChange(slide.id)}
                 style={{ "--thumb-accent": slide.accent } as CSSProperties}
               >
+                <Image
+                  className="thumbnail-image"
+                  src={slide.image}
+                  alt=""
+                  width={slide.imageWidth}
+                  height={slide.imageHeight}
+                  sizes="60px"
+                />
                 <span className="thumbnail-number">{slide.index}</span>
                 <span className="thumbnail-title">{slide.productName}</span>
               </button>
