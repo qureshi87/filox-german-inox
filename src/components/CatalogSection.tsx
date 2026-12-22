@@ -136,7 +136,7 @@ export default function CatalogSection() {
                   <span className="product-number">F / {String(index + 1).padStart(2, "0")}</span>
                   {!failedImages.includes(product.id) && (
                     <Image
-                      className={`product-image ${product.imageRotation ? "product-image--rotated" : ""}`}
+                      className="product-image"
                       src={product.image}
                       alt=""
                       loading="lazy"
@@ -227,7 +227,7 @@ export default function CatalogSection() {
                 </span>
                 {!failedImages.includes(selectedProduct.id) ? (
                   <Image
-                    className={`product-dialog-image ${selectedProduct.imageRotation ? "product-dialog-image--rotated" : ""}`}
+                    className="product-dialog-image"
                     src={selectedProduct.image}
                     alt={selectedProduct.name}
                     width={selectedProduct.imageWidth}

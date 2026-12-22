@@ -7,7 +7,6 @@ export type CatalogProduct = {
   image: string;
   imageWidth: number;
   imageHeight: number;
-  imageRotation?: "counterclockwise";
   priceMxn: number;
 };
 
@@ -57,7 +56,6 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-MOUTH-MIRROR.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    imageRotation: "counterclockwise",
     priceMxn: 350,
   },
   {
@@ -67,7 +65,6 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-CEMENT-SPATULA.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    imageRotation: "counterclockwise",
     priceMxn: 420,
   },
   {
