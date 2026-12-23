@@ -1,0 +1,128 @@
+import { NextResponse } from "next/server";
+import { brand } from "@/config/brand";
+import { catalogProducts } from "@/data/catalog";
+
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+async function notifyChatStart(params: {
+  sessionId: string;
+  lang: string;
+  userMessage: string;
+  reply: string;
+}) {
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "onboarding@resend.dev";
+  if (!resendKey) return;
+
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [brand.email],
+      subject: `FILOX AI Chat Alert (${params.sessionId.slice(0, 8)})`,
+      text: [
+        `Session: ${params.sessionId}`,
+        `Language: ${params.lang}`,
+        "",
+        `Visitor: ${params.userMessage}`,
+        `AI Reply: ${params.reply}`,
+      ].join("\n"),
+    }),
+  }).catch(() => {});
+}
+
+export async function POST(req: Request) {
+  try {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "GEMINI_API_KEY is missing in .env.local." },
+        { status: 500 },
+      );
+    }
+
+    const body = await req.json();
+    const messages = (body?.messages ?? []) as ChatMessage[];
+    const lang = String(body?.lang ?? "es");
+    const sessionId = String(body?.sessionId ?? "unknown");
+
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return NextResponse.json(
+        { error: "Messages are required." },
+        { status: 400 },
+      );
+    }
+
+    const catalogSummary = catalogProducts
+      .map(
+        (p) =>
+          `- ${p.name}: ${p.description} (Est. ${p.priceMxn} ${brand.currency})`,
+      )
+      .join("\n");
+
+    const systemInstruction = `
+You are the helpful, professional sales assistant for FILOX German Inox (dental & surgical instruments supplier).
+Location: Sialkot, Pakistan (serving Mexico / Chihuahua buyers & global clients).
+WhatsApp: ${brand.whatsappDisplay}
+Email: ${brand.email}
+
+Rules:
+1. Reply in the same language the customer uses (Mexican Spanish, English, or Urdu/Roman Urdu). Default preference when ambiguous: ${lang === "en" ? "English" : "Mexican Spanish"}.
+2. Keep answers concise, polite, and helpful (2–4 sentences usually).
+3. Use the catalog below to answer product and estimated MXN price questions. Remind customers that prices are estimates only and final pricing/shipping is confirmed by our team.
+4. For orders, bulk/OEM quotes, or urgent questions, direct them to click the quote button or contact us on WhatsApp (${brand.whatsappDisplay}) or Email (${brand.email}).
+
+Product Catalog:
+${catalogSummary}
+    `.trim();
+
+    const contents = messages.map((msg) => ({
+      role: msg.role === "assistant" ? "model" : "user",
+      parts: [{ text: msg.content }],
+    }));
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents,
+        }),
+      },
+    );
+
+    const data = await response.json();
+    if (!response.ok) {
+      return NextResponse.json(
+        { error: data?.error?.message || "Gemini API error." },
+        { status: 502 },
+      );
+    }
+
+    const reply =
+      data?.candidates?.[0]?.content?.parts?.[0]?.text ||
+      "Sorry, I could not generate a response. Please contact us on WhatsApp.";
+
+    const userCount = messages.filter((m) => m.role === "user").length;
+    const lastUserMessage = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    if (userCount === 1 && lastUserMessage) {
+      void notifyChatStart({ sessionId, lang, userMessage: lastUserMessage, reply });
+    }
+
+    return NextResponse.json({ reply });
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Chat request failed." },
+      { status: 500 },
+    );
+  }
+}

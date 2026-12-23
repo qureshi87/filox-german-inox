@@ -4,12 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
-import { heroSlides } from "@/data/heroSlides";
+import { useLanguage } from "@/context/LanguageContext";
+import { getHeroSlides } from "@/data/heroSlides";
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
@@ -32,6 +34,8 @@ export default function DentalCarouselHero({
   activeProductId,
   onProductChange,
 }: DentalCarouselHeroProps) {
+  const { lang } = useLanguage();
+  const heroSlides = useMemo(() => getHeroSlides(lang), [lang]);
   const [failedImageId, setFailedImageId] = useState<string | null>(null);
   const [loadedImageId, setLoadedImageId] = useState<string | null>(null);
   const [isProductHovered, setIsProductHovered] = useState(false);
@@ -63,7 +67,13 @@ export default function DentalCarouselHero({
     }, 6000);
 
     return () => window.clearTimeout(timer);
-  }, [activeIndex, isProductHovered, onProductChange, prefersReducedMotion]);
+  }, [
+    activeIndex,
+    heroSlides,
+    isProductHovered,
+    onProductChange,
+    prefersReducedMotion,
+  ]);
 
   function changeProduct(direction: -1 | 1) {
     const nextIndex = (activeIndex + direction + heroSlides.length) % heroSlides.length;
@@ -73,7 +83,11 @@ export default function DentalCarouselHero({
   return (
     <section
       className="hero-section"
-      aria-label="Featured dental instruments"
+      aria-label={
+        lang === "es"
+          ? "Instrumentos dentales destacados"
+          : "Featured dental instruments"
+      }
       style={glowStyle}
     >
       <video
@@ -108,17 +122,21 @@ export default function DentalCarouselHero({
           <p className="hero-description">{activeSlide.description}</p>
           <div className="hero-actions">
             <Link className="button-primary" href="/products">
-              Explore products <span aria-hidden="true">↗</span>
+              {lang === "es" ? "Explorar productos" : "Explore products"}{" "}
+              <span aria-hidden="true">↗</span>
             </Link>
             <span className="hero-note">
-              <span className="note-dot" /> German Inox quality
+              <span className="note-dot" />{" "}
+              {lang === "es" ? "Calidad German Inox" : "German Inox quality"}
             </span>
           </div>
           <div className="hero-count">
             <span>{activeSlide.index}</span>
             <span className="count-divider" />
             <span>0{heroSlides.length}</span>
-            <span className="count-label">FEATURED PRODUCTS</span>
+            <span className="count-label">
+              {lang === "es" ? "PRODUCTOS DESTACADOS" : "FEATURED PRODUCTS"}
+            </span>
           </div>
         </div>
 
@@ -142,14 +160,22 @@ export default function DentalCarouselHero({
                   <span />
                   <span />
                 </div>
-                <span className="placeholder-caption">GERMAN INOX · PRECISION INSTRUMENTS</span>
+                <span className="placeholder-caption">
+                  {lang === "es"
+                    ? "GERMAN INOX · INSTRUMENTOS DE PRECISIÓN"
+                    : "GERMAN INOX · PRECISION INSTRUMENTS"}
+                </span>
               </div>
             )}
             {failedImageId !== activeSlide.id && (
               <Link
                 className="hero-product-link"
                 href={`/products#product-${activeSlide.id}`}
-                aria-label={`View ${activeSlide.productName} in the product catalog`}
+                aria-label={
+                  lang === "es"
+                    ? `Ver ${activeSlide.productName} en el catálogo`
+                    : `View ${activeSlide.productName} in the product catalog`
+                }
               >
                 <Image
                   className="hero-product-image"
@@ -166,7 +192,11 @@ export default function DentalCarouselHero({
             <button
               className="hero-slide-arrow hero-slide-arrow-previous"
               type="button"
-              aria-label="Previous featured product"
+              aria-label={
+                lang === "es"
+                  ? "Producto destacado anterior"
+                  : "Previous featured product"
+              }
               onClick={() => changeProduct(-1)}
             >
               <span aria-hidden="true">‹</span>
@@ -174,13 +204,21 @@ export default function DentalCarouselHero({
             <button
               className="hero-slide-arrow hero-slide-arrow-next"
               type="button"
-              aria-label="Next featured product"
+              aria-label={
+                lang === "es"
+                  ? "Siguiente producto destacado"
+                  : "Next featured product"
+              }
               onClick={() => changeProduct(1)}
             >
               <span aria-hidden="true">›</span>
             </button>
             <div className="art-index">{activeSlide.index}</div>
-            <div className="art-side-note">DESIGNED FOR CLINICAL PRECISION</div>
+            <div className="art-side-note">
+              {lang === "es"
+                ? "DISEÑADO PARA PRECISIÓN CLÍNICA"
+                : "DESIGNED FOR CLINICAL PRECISION"}
+            </div>
           </div>
         </div>
       </div>
@@ -188,15 +226,35 @@ export default function DentalCarouselHero({
       <div className="hero-bottom">
         <div className="hero-trust">
           <span className="trust-seal" aria-hidden="true">✳</span>
-          <span>Precision instruments.<br /><strong>Practice-ready quality.</strong></span>
+          <span>
+            {lang === "es"
+              ? "Instrumentos de precisión."
+              : "Precision instruments."}
+            <br />
+            <strong>
+              {lang === "es"
+                ? "Calidad lista para su clínica."
+                : "Practice-ready quality."}
+            </strong>
+          </span>
         </div>
         <div className="explore-switcher">
           <div className="switcher-heading">
-            <span>Featured products</span>
+            <span>
+              {lang === "es" ? "Productos destacados" : "Featured products"}
+            </span>
             <span className="switcher-line" />
-            <span className="switcher-position">{activeSlide.index} / 0{heroSlides.length}</span>
+            <span className="switcher-position">
+              {activeSlide.index} / 0{heroSlides.length}
+            </span>
           </div>
-          <div className="thumbnail-list" role="tablist" aria-label="Featured products">
+          <div
+            className="thumbnail-list"
+            role="tablist"
+            aria-label={
+              lang === "es" ? "Productos destacados" : "Featured products"
+            }
+          >
             {heroSlides.map((slide, index) => (
               <button
                 className={`thumbnail-button ${index === activeIndex ? "is-active" : ""}`}
@@ -204,7 +262,11 @@ export default function DentalCarouselHero({
                 type="button"
                 role="tab"
                 aria-selected={index === activeIndex}
-                aria-label={`Show ${slide.productName}`}
+                aria-label={
+                  lang === "es"
+                    ? `Mostrar ${slide.productName}`
+                    : `Show ${slide.productName}`
+                }
                 onClick={() => onProductChange(slide.id)}
                 style={{ "--thumb-accent": slide.accent } as CSSProperties}
               >

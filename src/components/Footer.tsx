@@ -1,22 +1,28 @@
-import { cacheLife } from "next/cache";
+"use client";
+
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { brand } from "@/config/brand";
+import { useLanguage } from "@/context/LanguageContext";
 
-async function getCurrentYear() {
-  "use cache";
-  cacheLife("max");
-  return new Date().getFullYear();
-}
+export default function Footer() {
+  const { lang } = useLanguage();
+  const [currentYear, setCurrentYear] = useState(2026);
 
-export default async function Footer() {
-  const currentYear = await getCurrentYear();
+  useEffect(() => {
+    setCurrentYear(new Date().getFullYear());
+  }, []);
 
   return (
     <footer className="site-footer" id="contact">
       <div className="footer-main">
         <div className="footer-brand">
-          <Link className="brand-lockup footer-lockup" href="/" aria-label={`${brand.name} home`}>
+          <Link
+            className="brand-lockup footer-lockup"
+            href="/"
+            aria-label={`${brand.name} ${lang === "es" ? "inicio" : "home"}`}
+          >
             <Image
               className="footer-logo"
               src="/filox-logo.png"
@@ -25,11 +31,24 @@ export default async function Footer() {
               height={180}
             />
           </Link>
-          <p>Precision instruments for the people behind every smile.</p>
-          <span className="quality-note"><span>✳</span> ISO-minded quality · German Inox</span>
+          <p>
+            {lang === "es"
+              ? "Instrumentos de precisión para quienes cuidan cada sonrisa."
+              : "Precision instruments for the people behind every smile."}
+          </p>
+          <span className="quality-note">
+            <span>✳</span>{" "}
+            {lang === "es"
+              ? "Calidad con enfoque ISO · German Inox"
+              : "ISO-minded quality · German Inox"}
+          </span>
         </div>
         <div className="footer-contact">
-          <span className="footer-label">LET’S TALK INSTRUMENTS</span>
+          <span className="footer-label">
+            {lang === "es"
+              ? "HABLEMOS DE INSTRUMENTOS"
+              : "LET’S TALK INSTRUMENTS"}
+          </span>
           <a href={`mailto:${brand.email}`}>{brand.email}</a>
           <a href={`tel:${brand.whatsappDisplay.replace(/\s/g, "")}`}>
             {brand.whatsappDisplay}
@@ -73,9 +92,17 @@ export default async function Footer() {
         </div>
       </div>
       <div className="footer-bottom">
-        <span>© {currentYear} {brand.name}</span>
-        <span>Dental instruments · Sialkot, Pakistan</span>
-        <Link href="/products">Browse products ↑</Link>
+        <span>
+          © {currentYear} {brand.name}
+        </span>
+        <span>
+          {lang === "es"
+            ? "Instrumentos dentales · Sialkot, Pakistán"
+            : "Dental instruments · Sialkot, Pakistan"}
+        </span>
+        <Link href="/products">
+          {lang === "es" ? "Explorar productos ↑" : "Browse products ↑"}
+        </Link>
       </div>
     </footer>
   );

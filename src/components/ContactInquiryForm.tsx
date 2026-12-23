@@ -1,24 +1,62 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { brand } from "@/config/brand";
+import { useLanguage } from "@/context/LanguageContext";
 
 export default function ContactInquiryForm() {
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  const { t } = useLanguage();
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const name = String(formData.get("name") ?? "").trim();
     const email = String(formData.get("email") ?? "").trim();
     const subject = String(formData.get("subject") ?? "").trim();
     const message = String(formData.get("message") ?? "").trim();
-    const body = [
-      `Name: ${name || "Not provided"}`,
-      `Reply email: ${email}`,
-      "",
-      message,
-    ].join("\n");
 
-    window.location.href = `mailto:${brand.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    if (!email || !message) {
+      setStatus(t.catalog.emailRequired);
+      return;
+    }
+
+    setSending(true);
+    setStatus(null);
+
+    try {
+      const response = await fetch("/api/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name || "Website Visitor",
+          phone: email,
+          city: "Contact Page Inquiry",
+          note: `Reply Email: ${email}\nSubject: ${subject || "General Inquiry"}\n\n${message}`,
+          productName: subject || "General Contact Inquiry",
+          quantity: 1,
+          total: "N/A",
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || "Failed to send email.");
+      }
+
+      setStatus(t.contact.success);
+      form.reset();
+    } catch (error) {
+      setStatus(
+        error instanceof Error
+          ? error.message
+          : `${t.chat.errorFallback} ${brand.whatsappDisplay}`,
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   return (
@@ -28,11 +66,8 @@ export default function ContactInquiryForm() {
     >
       <aside className="contact-details-panel" aria-labelledby="contact-details-title">
         <p className="contact-panel-kicker">FILOX GERMAN INOX</p>
-        <h2 id="contact-details-title">Talk to our team<span>.</span></h2>
-        <p className="contact-details-intro">
-          Product questions, availability, orders, or OEM enquiries — we’re
-          ready to help.
-        </p>
+        <h2 id="contact-details-title">{t.contact.talkTitle}<span>.</span></h2>
+        <p className="contact-details-intro">{t.contact.talkIntro}</p>
         <div className="contact-detail-list">
           <a className="contact-detail" href={`mailto:${brand.email}`}>
             <span className="contact-detail-label">01 / EMAIL</span>
@@ -90,18 +125,19 @@ export default function ContactInquiryForm() {
       </aside>
 
       <div className="contact-inquiry-form-panel">
-        <p className="section-kicker">SEND AN INQUIRY</p>
-        <h2 id="inquiry-title">Write to us<span>.</span></h2>
-        <p className="inquiry-intro">
-          Fill in the details and we’ll prepare an email draft for you.
-        </p>
+        <p className="section-kicker">{t.contact.kicker}</p>
+        <h2 id="inquiry-title">{t.contact.title}<span>.</span></h2>
+        <p className="inquiry-intro">{t.contact.intro}</p>
         <form className="inquiry-form" onSubmit={handleSubmit}>
           <label className="inquiry-field">
-            <span>Your name <span className="inquiry-optional">(optional)</span></span>
+            <span>
+              {t.contact.nameLabel}{" "}
+              <span className="inquiry-optional">{t.contact.optional}</span>
+            </span>
             <input name="name" autoComplete="name" placeholder="Name" />
           </label>
           <label className="inquiry-field">
-            <span>Your email</span>
+            <span>{t.contact.emailLabel}</span>
             <input
               name="email"
               type="email"
@@ -111,24 +147,29 @@ export default function ContactInquiryForm() {
             />
           </label>
           <label className="inquiry-field inquiry-subject">
-            <span>Subject</span>
-            <input name="subject" placeholder="Product enquiry" required />
+            <span>{t.contact.subjectLabel}</span>
+            <input
+              name="subject"
+              placeholder={t.contact.subjectPlaceholder}
+              required
+            />
           </label>
           <label className="inquiry-field inquiry-message">
-            <span>Message</span>
+            <span>{t.contact.messageLabel}</span>
             <textarea
               name="message"
-              placeholder="How can we help?"
+              placeholder={t.contact.messagePlaceholder}
               rows={5}
               required
             />
           </label>
           <div className="inquiry-submit-row">
-            <button className="button-primary" type="submit">
-              Open email draft <span aria-hidden="true">↗</span>
+            <button className="button-primary" type="submit" disabled={sending}>
+              {sending ? t.contact.sending : t.contact.sendBtn}{" "}
+              <span aria-hidden="true">↗</span>
             </button>
-            <p className="inquiry-note">
-              Your email app will open; review and send the message there.
+            <p className="inquiry-note" role="status">
+              {status || t.contact.note}
             </p>
           </div>
         </form>

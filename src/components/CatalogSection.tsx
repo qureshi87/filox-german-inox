@@ -3,11 +3,13 @@
 import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
+import { useLanguage } from "@/context/LanguageContext";
 import {
   catalogDeclaredCount,
   catalogProducts,
   type CatalogProduct,
 } from "@/data/catalog";
+import { localizeProduct } from "@/data/productTranslations";
 
 const mxnFormatter = new Intl.NumberFormat("es-MX", {
   style: "currency",
@@ -16,25 +18,46 @@ const mxnFormatter = new Intl.NumberFormat("es-MX", {
 });
 
 export default function CatalogSection() {
+  const { lang, t } = useLanguage();
   const [query, setQuery] = useState("");
   const [failedImages, setFailedImages] = useState<string[]>([]);
-  const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   );
   const [selectedQuantity, setSelectedQuantity] = useState(1);
-  const [orderNotice, setOrderNotice] = useState("");
+
+  // Inline Order Form States
+  const [showOrderForm, setShowOrderForm] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerCity, setCustomerCity] = useState("");
+  const [customerNote, setCustomerNote] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<string | null>(null);
+
   const dialogRef = useRef<HTMLDialogElement>(null);
+
+  const localizedProducts = useMemo(
+    () => catalogProducts.map((product) => localizeProduct(product, lang)),
+    [lang],
+  );
+  const selectedProduct =
+    localizedProducts.find((product) => product.id === selectedProductId) ??
+    null;
+
   const filteredProducts = useMemo(() => {
-    const normalizedQuery = query.trim().toLocaleLowerCase("es-MX");
-    return catalogProducts.filter((product) => {
+    const locale = lang === "es" ? "es-MX" : "en-US";
+    const normalizedQuery = query.trim().toLocaleLowerCase(locale);
+    return localizedProducts.filter((product) => {
       const matchesQuery =
         normalizedQuery.length === 0 ||
         `${product.name} ${product.description}`
-          .toLocaleLowerCase("es-MX")
+          .toLocaleLowerCase(locale)
           .includes(normalizedQuery);
       return matchesQuery;
     });
-  }, [query]);
+  }, [lang, localizedProducts, query]);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
@@ -52,42 +75,120 @@ export default function CatalogSection() {
     );
   }
 
-  function placeOrder(product: CatalogProduct, quantity: number) {
-    const estimatedTotal = product.priceMxn * quantity;
-    const orderMessage = [
-      "Hola, quisiera realizar este pedido con FILOX German Inox:",
-      `Producto: ${product.name}`,
-      `Cantidad: ${quantity}`,
-      `Precio unitario estimado: ${mxnFormatter.format(product.priceMxn)}`,
-      `Total estimado: ${mxnFormatter.format(estimatedTotal)}`,
-      "Por favor confirme precio final, disponibilidad y envío.",
-      "Nombre:",
-      "Dirección de envío:",
-    ].join("\n");
-    const whatsappUrl = `${brand.whatsappHref}?text=${encodeURIComponent(orderMessage)}`;
-    const emailUrl = `mailto:${brand.email}?subject=${encodeURIComponent(`Solicitud de pedido: ${product.name}`)}&body=${encodeURIComponent(orderMessage)}`;
+  function resetOrderForm() {
+    setShowOrderForm(false);
+    setCustomerName("");
+    setCustomerPhone("");
+    setCustomerCity("");
+    setCustomerNote("");
+    setSendingEmail(false);
+    setEmailStatus(null);
+  }
 
-    setOrderNotice(
-      "Order drafts are opening. Send both messages to confirm your order.",
-    );
-    window.open(whatsappUrl, "_blank", "noopener,noreferrer");
-    window.location.href = emailUrl;
+  function buildOrderMessage(product: CatalogProduct, quantity: number) {
+    const estimatedTotal = product.priceMxn * quantity;
+    return [
+      lang === "es"
+        ? "Hola, quisiera realizar este pedido con FILOX German Inox:"
+        : "Hello, I would like to place this order with FILOX German Inox:",
+      `• ${lang === "es" ? "Producto" : "Product"}: ${product.name}`,
+      `• ${lang === "es" ? "Cantidad" : "Quantity"}: ${quantity}`,
+      `• ${lang === "es" ? "Precio unitario estimado" : "Estimated unit price"}: ${mxnFormatter.format(product.priceMxn)}`,
+      `• ${lang === "es" ? "Total estimado" : "Estimated total"}: ${mxnFormatter.format(estimatedTotal)}`,
+      "",
+      lang === "es" ? "--- Datos del cliente ---" : "--- Customer details ---",
+      `• ${lang === "es" ? "Nombre" : "Name"}: ${customerName.trim() || "-"}`,
+      `• ${lang === "es" ? "Teléfono / WhatsApp" : "Phone / WhatsApp"}: ${customerPhone.trim() || "-"}`,
+      `• ${lang === "es" ? "Ciudad" : "City"}: ${customerCity.trim() || "-"}`,
+      customerNote.trim()
+        ? `• ${lang === "es" ? "Nota" : "Note"}: ${customerNote.trim()}`
+        : null,
+      "",
+      lang === "es"
+        ? "Por favor confirme precio final, disponibilidad y envío."
+        : "Please confirm final price, availability, and shipping.",
+    ]
+      .filter((line) => line !== null)
+      .join("\n");
+  }
+
+  const orderMessage = selectedProduct
+    ? buildOrderMessage(selectedProduct, selectedQuantity)
+    : "";
+
+  const whatsappSeparator = brand.whatsappHref.includes("?") ? "&" : "?";
+  const whatsappUrl = selectedProduct
+    ? `${brand.whatsappHref}${whatsappSeparator}text=${encodeURIComponent(orderMessage)}`
+    : brand.whatsappHref;
+
+  async function handleSendEmail() {
+    if (!selectedProduct) return;
+
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setEmailStatus(t.catalog.emailRequired);
+      return;
+    }
+
+    const estimatedTotal = selectedProduct.priceMxn * selectedQuantity;
+    setSendingEmail(true);
+    setEmailStatus(null);
+
+    try {
+      const response = await fetch("/api/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: customerName.trim(),
+          phone: customerPhone.trim(),
+          city: customerCity.trim(),
+          note: customerNote.trim(),
+          productName: selectedProduct.name,
+          quantity: selectedQuantity,
+          unitPrice: mxnFormatter.format(selectedProduct.priceMxn),
+          total: mxnFormatter.format(estimatedTotal),
+          currency: brand.currency,
+        }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || "Failed to send email.");
+      }
+
+      setEmailStatus(t.catalog.emailSuccess);
+    } catch (error) {
+      setEmailStatus(
+        error instanceof Error
+          ? error.message
+          : lang === "es"
+            ? "No se pudo enviar el correo. Intente por WhatsApp."
+            : "Could not send email. Please try WhatsApp instead.",
+      );
+    } finally {
+      setSendingEmail(false);
+    }
   }
 
   return (
     <section className="catalog-section" id="catalog">
       <div className="section-topline">
-        <span>{catalogProducts.length} PRODUCT PHOTOS</span>
-        <span>{catalogDeclaredCount} CATALOG REFERENCES</span>
+        <span>
+          {catalogProducts.length}{" "}
+          {lang === "es" ? "FOTOS DE PRODUCTOS" : "PRODUCT PHOTOS"}
+        </span>
+        <span>
+          {catalogDeclaredCount}{" "}
+          {lang === "es" ? "REFERENCIAS DE CATÁLOGO" : "CATALOG REFERENCES"}
+        </span>
       </div>
       <div className="catalog-heading-row">
         <div>
-          <p className="section-kicker">THE RIGHT TOOL, EVERY TIME</p>
-          <h2>Explore products<span>.</span></h2>
+          <p className="section-kicker">{t.catalog.kicker}</p>
+          <h2>
+            {t.catalog.title}<span>.</span>
+          </h2>
         </div>
-        <p className="catalog-intro">
-          Dental instruments and practice essentials, ready for your team.
-        </p>
+        <p className="catalog-intro">{t.catalog.intro}</p>
       </div>
       <div className="catalog-controls">
         <label className="search-field">
@@ -97,8 +198,8 @@ export default function CatalogSection() {
           </svg>
           <input
             type="search"
-            placeholder="Search products..."
-            aria-label="Search products"
+            placeholder={t.catalog.searchPlaceholder}
+            aria-label={t.catalog.searchPlaceholder}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -108,10 +209,15 @@ export default function CatalogSection() {
 
       <div className="catalog-results">
         <span>
-          All products
-          <span className="results-count"> · {filteredProducts.length} shown</span>
+          {t.catalog.allProducts}
+          <span className="results-count">
+            {" "}
+            · {filteredProducts.length} {t.catalog.shown}
+          </span>
         </span>
-        <span className="price-note">SAMPLE ESTIMATES · {brand.currency}</span>
+        <span className="price-note">
+          {t.catalog.priceNote}
+        </span>
       </div>
 
       {filteredProducts.length > 0 ? (
@@ -126,14 +232,20 @@ export default function CatalogSection() {
                 className="product-card-trigger"
                 type="button"
                 onClick={() => {
-                  setOrderNotice("");
+                  resetOrderForm();
                   setSelectedQuantity(1);
-                  setSelectedProduct(product);
+                  setSelectedProductId(product.id);
                 }}
-                aria-label={`View details for ${product.name}`}
+                aria-label={
+                  lang === "es"
+                    ? `Ver detalles de ${product.name}`
+                    : `View details for ${product.name}`
+                }
               >
                 <div className="product-image-wrap">
-                  <span className="product-number">F / {String(index + 1).padStart(2, "0")}</span>
+                  <span className="product-number">
+                    F / {String(index + 1).padStart(2, "0")}
+                  </span>
                   {!failedImages.includes(product.id) && (
                     <Image
                       className="product-image"
@@ -160,10 +272,18 @@ export default function CatalogSection() {
                   Est. {mxnFormatter.format(product.priceMxn)}
                 </span>
                 <a
-                  href={`${brand.whatsappHref}?text=${encodeURIComponent(`Hola, quisiera cotizar ${product.name}.`)}`}
+                  href={`${brand.whatsappHref}${whatsappSeparator}text=${encodeURIComponent(
+                    lang === "es"
+                      ? `Hola, quisiera cotizar ${product.name}.`
+                      : `Hello, I would like a quote for ${product.name}.`,
+                  )}`}
                   target="_blank"
                   rel="noreferrer"
-                  aria-label={`Request a quote for ${product.name}`}
+                  aria-label={
+                    lang === "es"
+                      ? `Solicitar cotización para ${product.name}`
+                      : `Request a quote for ${product.name}`
+                  }
                 >
                   ↗
                 </a>
@@ -173,20 +293,21 @@ export default function CatalogSection() {
         </div>
       ) : (
         <div className="empty-state">
-          <span>No matches found</span>
-          <p>Try another search term.</p>
+          <span>{t.catalog.noMatches}</span>
+          <p>{t.catalog.tryAnother}</p>
         </div>
       )}
-      <p className="catalog-disclaimer">
-        Sample MXN estimates only; request a quote to confirm pricing. Showing{" "}
-        {catalogProducts.length} available product photos from the {catalogDeclaredCount}-item
-        catalog.
-      </p>
+
+      <p className="catalog-disclaimer">{t.catalog.disclaimer}</p>
+
       <dialog
         ref={dialogRef}
         className="product-dialog"
         aria-labelledby="product-dialog-title"
-        onClose={() => setSelectedProduct(null)}
+        onClose={() => {
+          resetOrderForm();
+          setSelectedProductId(null);
+        }}
         onClick={(event) => {
           if (event.target === dialogRef.current) {
             dialogRef.current?.close();
@@ -196,7 +317,7 @@ export default function CatalogSection() {
         {selectedProduct && (
           <>
             <div className="product-dialog-header">
-              <span>FILOX INSTRUMENT / PRODUCT DETAILS</span>
+              <span>{t.catalog.dialogHeader}</span>
               <span className="product-dialog-counter">
                 {String(
                   catalogProducts.findIndex(
@@ -209,7 +330,11 @@ export default function CatalogSection() {
                 autoFocus
                 className="product-dialog-close"
                 type="button"
-                aria-label="Close product details"
+                aria-label={
+                  lang === "es"
+                    ? "Cerrar detalles del producto"
+                    : "Close product details"
+                }
                 onClick={() => dialogRef.current?.close()}
               >
                 ×
@@ -241,7 +366,9 @@ export default function CatalogSection() {
                   </span>
                 )}
                 <span className="product-dialog-image-caption">
-                  PRECISION DENTAL INSTRUMENTS
+                  {lang === "es"
+                    ? "INSTRUMENTOS DENTALES DE PRECISIÓN"
+                    : "PRECISION DENTAL INSTRUMENTS"}
                 </span>
               </div>
               <div className="product-dialog-details">
@@ -249,18 +376,23 @@ export default function CatalogSection() {
                 <h2 id="product-dialog-title">{selectedProduct.name}</h2>
                 <p>{selectedProduct.description}</p>
                 <div className="product-dialog-price">
-                  <span>Estimated sample price (each)</span>
+                  <span>{t.catalog.estimatedPriceEach}</span>
                   <strong>{mxnFormatter.format(selectedProduct.priceMxn)}</strong>
                 </div>
                 <p className="product-dialog-estimate-note">
-                  Sample estimate only. Confirm final price with our team.
+                  {t.catalog.estimateNote}
                 </p>
+
                 <div className="product-quantity-row">
-                  <span className="product-quantity-label">SELECT QUANTITY</span>
+                  <span className="product-quantity-label">
+                    {t.catalog.selectQuantity}
+                  </span>
                   <div className="product-quantity-control">
                     <button
                       type="button"
-                      aria-label="Decrease quantity"
+                      aria-label={
+                        lang === "es" ? "Disminuir cantidad" : "Decrease quantity"
+                      }
                       disabled={selectedQuantity <= 1}
                       onClick={() =>
                         setSelectedQuantity((quantity) =>
@@ -273,7 +405,9 @@ export default function CatalogSection() {
                     <output aria-live="polite">{selectedQuantity}</output>
                     <button
                       type="button"
-                      aria-label="Increase quantity"
+                      aria-label={
+                        lang === "es" ? "Aumentar cantidad" : "Increase quantity"
+                      }
                       onClick={() =>
                         setSelectedQuantity((quantity) => quantity + 1)
                       }
@@ -282,26 +416,93 @@ export default function CatalogSection() {
                     </button>
                   </div>
                 </div>
+
                 <p className="product-quantity-total">
-                  Estimated total:{" "}
+                  {t.catalog.estimatedTotal}:{" "}
                   {mxnFormatter.format(
                     selectedProduct.priceMxn * selectedQuantity,
                   )}
                 </p>
-                <button
-                  className="product-order-button"
-                  type="button"
-                  onClick={() =>
-                    placeOrder(selectedProduct, selectedQuantity)
-                  }
-                >
-                  Place order · WhatsApp + email
-                  <span aria-hidden="true">↗</span>
-                </button>
-                <p className="order-notice" aria-live="polite">
-                  {orderNotice ||
-                    "Opens prefilled drafts; send both to confirm your order."}
-                </p>
+
+                {!showOrderForm ? (
+                  <>
+                    <button
+                      className="product-order-button"
+                      type="button"
+                      onClick={() => {
+                        setEmailStatus(null);
+                        setShowOrderForm(true);
+                      }}
+                    >
+                      {t.catalog.placeOrder}
+                      <span aria-hidden="true">↗</span>
+                    </button>
+                    <p className="order-notice">{t.catalog.orderNotice}</p>
+                  </>
+                ) : (
+                  <div className="inline-order-form">
+                    <div className="inline-order-grid">
+                      <input
+                        type="text"
+                        placeholder={t.catalog.namePlaceholder}
+                        value={customerName}
+                        onChange={(e) => setCustomerName(e.target.value)}
+                      />
+                      <input
+                        type="tel"
+                        placeholder={t.catalog.phonePlaceholder}
+                        value={customerPhone}
+                        onChange={(e) => setCustomerPhone(e.target.value)}
+                      />
+                    </div>
+                    <input
+                      type="text"
+                      placeholder={t.catalog.cityPlaceholder}
+                      value={customerCity}
+                      onChange={(e) => setCustomerCity(e.target.value)}
+                    />
+                    <textarea
+                      rows={2}
+                      placeholder={t.catalog.notePlaceholder}
+                      value={customerNote}
+                      onChange={(e) => setCustomerNote(e.target.value)}
+                    />
+                    <div className="inline-order-actions">
+                      <a
+                        className="product-order-button"
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {t.catalog.sendWhatsApp} <span aria-hidden="true">↗</span>
+                      </a>
+                      <button
+                        type="button"
+                        className="inline-order-secondary"
+                        disabled={sendingEmail}
+                        onClick={handleSendEmail}
+                      >
+                        {sendingEmail ? t.catalog.sending : t.catalog.sendEmail}
+                        <span aria-hidden="true">↗</span>
+                      </button>
+                    </div>
+                    {emailStatus && (
+                      <p className="order-notice" role="status">
+                        {emailStatus}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      className="inline-order-cancel"
+                      onClick={() => {
+                        setEmailStatus(null);
+                        setShowOrderForm(false);
+                      }}
+                    >
+                      {t.catalog.back}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </>
