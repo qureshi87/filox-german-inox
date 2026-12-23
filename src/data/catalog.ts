@@ -20,7 +20,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-EXAMINATION-KIT-4PCS.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 450,
+    priceMxn: 110,
   },
   {
     id: "rainbow-dental-examination-kit",
@@ -29,7 +29,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/RAINBOW-DENTAL-EXAMINATION-KIT-4PCS.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 650,
+    priceMxn: 140,
   },
   {
     id: "dental-explorer-probe",
@@ -38,7 +38,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-EXPLORER-PROBE.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 500,
+    priceMxn: 180,
   },
   {
     id: "dental-periodontal-probe",
@@ -47,7 +47,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-PERIODONTAL-PROBE.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 500,
+    priceMxn: 140,
   },
   {
     id: "dental-mouth-mirror",
@@ -56,7 +56,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-MOUTH-MIRROR.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 350,
+    priceMxn: 48,
   },
   {
     id: "dental-cement-spatula",
@@ -65,7 +65,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-CEMENT-SPATULA.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 420,
+    priceMxn: 45,
   },
   {
     id: "dental-wax-composite-carver",
@@ -74,7 +74,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-WAX-&-COMPSITE-CARVER.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 450,
+    priceMxn: 29,
   },
   {
     id: "dental-restorative-instruments-set",
@@ -83,7 +83,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-RESTORATIVE-INSTRUMENTS-SET-5PCS.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 1850,
+    priceMxn: 470,
   },
   {
     id: "dental-endodontic-measuring-ruler",
@@ -92,7 +92,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-ENDODONTIC-MEASURING-RULER.png",
     imageWidth: 2688,
     imageHeight: 1512,
-    priceMxn: 500,
+    priceMxn: 39,
   },
   {
     id: "dental-implant-depth-gauge",
@@ -101,7 +101,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-IMPLANT-DEPTH-GAUGE.png",
     imageWidth: 1512,
     imageHeight: 2688,
-    priceMxn: 850,
+    priceMxn: 180,
   },
   {
     id: "rubber-dam-frame-flat",
@@ -110,7 +110,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-RUBBER-DAM-FRAME-FLAT-7PEG.png",
     imageWidth: 2688,
     imageHeight: 1512,
-    priceMxn: 650,
+    priceMxn: 45,
   },
   {
     id: "rubber-dam-frame-curved",
@@ -119,7 +119,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-RUBBER-DAM-FRAME-CURVED-ANATOMICAL-7PEG.png",
     imageWidth: 2688,
     imageHeight: 1512,
-    priceMxn: 700,
+    priceMxn: 45,
   },
   {
     id: "rubber-dam-frame-angled",
@@ -128,7 +128,7 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/DENTAL-RUBBER-DAM-FRAME-ANGLED-CONTOURED-7PEG.png",
     imageWidth: 2688,
     imageHeight: 1512,
-    priceMxn: 700,
+    priceMxn: 45,
   },
   {
     id: "minnesota-cheek-retractor",
@@ -137,6 +137,6 @@ export const catalogProducts: CatalogProduct[] = [
     image: "/images/products/MINNESOTA-CHECK-RETRACTOR.png",
     imageWidth: 2688,
     imageHeight: 1512,
-    priceMxn: 650,
+    priceMxn: 46,
   },
 ];
