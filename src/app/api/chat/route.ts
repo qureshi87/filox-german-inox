@@ -14,28 +14,33 @@ async function notifyChatStart(params: {
   reply: string;
 }) {
   const resendKey = process.env.RESEND_API_KEY?.trim();
-  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim() || "onboarding@resend.dev";
+  const fromEmail =
+    process.env.RESEND_FROM_EMAIL?.trim() || "onboarding@resend.dev";
   if (!resendKey) return;
 
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${resendKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: fromEmail,
-      to: [brand.email],
-      subject: `FILOX AI Chat Alert (${params.sessionId.slice(0, 8)})`,
-      text: [
-        `Session: ${params.sessionId}`,
-        `Language: ${params.lang}`,
-        "",
-        `Visitor: ${params.userMessage}`,
-        `AI Reply: ${params.reply}`,
-      ].join("\n"),
-    }),
-  }).catch(() => {});
+  try {
+    await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [brand.email],
+        subject: `FILOX AI Chat Alert (${params.sessionId.slice(0, 8)})`,
+        text: [
+          `Session: ${params.sessionId}`,
+          `Language: ${params.lang}`,
+          "",
+          `Visitor: ${params.userMessage}`,
+          `AI Reply: ${params.reply}`,
+        ].join("\n"),
+      }),
+    });
+  } catch (err) {
+    console.error("Resend email alert failed:", err);
+  }
 }
 
 export async function POST(req: Request) {
@@ -43,7 +48,7 @@ export async function POST(req: Request) {
     const apiKey = process.env.GEMINI_API_KEY?.trim();
     if (!apiKey) {
       return NextResponse.json(
-        { error: "GEMINI_API_KEY is missing in .env.local." },
+        { error: "GEMINI_API_KEY is missing in environment variables." },
         { status: 500 },
       );
     }
@@ -88,8 +93,9 @@ ${catalogSummary}
       parts: [{ text: msg.content }],
     }));
 
+    const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,6 +108,7 @@ ${catalogSummary}
 
     const data = await response.json();
     if (!response.ok) {
+      console.error("Gemini API error:", response.status, data);
       return NextResponse.json(
         { error: data?.error?.message || "Gemini API error." },
         { status: 502 },
@@ -113,13 +120,21 @@ ${catalogSummary}
       "Sorry, I could not generate a response. Please contact us on WhatsApp.";
 
     const userCount = messages.filter((m) => m.role === "user").length;
-    const lastUserMessage = [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    const lastUserMessage =
+      [...messages].reverse().find((m) => m.role === "user")?.content ?? "";
+
     if (userCount === 1 && lastUserMessage) {
-      void notifyChatStart({ sessionId, lang, userMessage: lastUserMessage, reply });
+      await notifyChatStart({
+        sessionId,
+        lang,
+        userMessage: lastUserMessage,
+        reply,
+      });
     }
 
     return NextResponse.json({ reply });
   } catch (err) {
+    console.error("Chat route error:", err);
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Chat request failed." },
       { status: 500 },
