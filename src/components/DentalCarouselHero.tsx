@@ -103,12 +103,17 @@ export default function DentalCarouselHero({
   );
   const defaultHeroSlides = useMemo(() => getHeroSlides(lang), [lang]);
   const heroSlides = useMemo(
-    () => [
-      ...liveHeroSlides,
-      ...defaultHeroSlides.filter(
-        (slide) => !liveHeroSlides.some((liveSlide) => liveSlide.id === slide.id),
-      ),
-    ],
+    () =>
+      [
+        ...liveHeroSlides,
+        ...defaultHeroSlides.filter(
+          (slide) =>
+            !liveHeroSlides.some((liveSlide) => liveSlide.id === slide.id),
+        ),
+      ].map((slide, idx) => ({
+        ...slide,
+        index: String(idx + 1).padStart(2, "0"),
+      })),
     [defaultHeroSlides, liveHeroSlides],
   );
   const [failedImageId, setFailedImageId] = useState<string | null>(null);
@@ -127,6 +132,7 @@ export default function DentalCarouselHero({
   );
   const activeSlide = heroSlides[activeIndex];
   const glowStyle = { "--slide-glow": activeSlide.glow } as CSSProperties;
+  const totalCountLabel = String(heroSlides.length).padStart(2, "0");
 
   useEffect(() => {
     let active = true;
@@ -258,7 +264,7 @@ export default function DentalCarouselHero({
           <div className="hero-count">
             <span>{activeSlide.index}</span>
             <span className="count-divider" />
-            <span>0{heroSlides.length}</span>
+            <span>{totalCountLabel}</span>
             <span className="count-label">
               {lang === "es" ? "PRODUCTOS DESTACADOS" : "FEATURED PRODUCTS"}
             </span>
@@ -371,7 +377,7 @@ export default function DentalCarouselHero({
             </span>
             <span className="switcher-line" />
             <span className="switcher-position">
-              {activeSlide.index} / 0{heroSlides.length}
+              {activeSlide.index} / {totalCountLabel}
             </span>
           </div>
           <div
