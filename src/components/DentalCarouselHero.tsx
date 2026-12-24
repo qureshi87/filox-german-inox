@@ -11,7 +11,64 @@ import {
   type CSSProperties,
 } from "react";
 import { useLanguage } from "@/context/LanguageContext";
-import { getHeroSlides } from "@/data/heroSlides";
+import { createClient } from "@/lib/supabase/client";
+import { getHeroSlides, type HeroSlide } from "@/data/heroSlides";
+
+interface DbHeroSlideRow {
+  id: string;
+  title_en?: string | null;
+  title_es?: string | null;
+  subtitle_en?: string | null;
+  subtitle_es?: string | null;
+  cta_text_en?: string | null;
+  cta_text_es?: string | null;
+  cta_link?: string | null;
+  image_url?: string | null;
+  sort_order?: number | null;
+}
+
+function mapDbRowToHeroSlide(
+  row: DbHeroSlideRow,
+  lang: "en" | "es",
+  index: number,
+): HeroSlide | null {
+  const title = (
+    (lang === "es" ? row.title_es || row.title_en : row.title_en || row.title_es) ||
+    ""
+  ).trim();
+  const image = (row.image_url || "").trim();
+
+  if (!title || !image) return null;
+
+  const ctaLink = row.cta_link?.trim() || "/products";
+
+  return {
+    id: String(row.id),
+    productName: title.replace(/\n/g, " "),
+    title,
+    subtitle:
+      (lang === "es"
+        ? row.subtitle_es || row.subtitle_en
+        : row.subtitle_en || row.subtitle_es) || "",
+    description:
+      lang === "es"
+        ? "Instrumentos dentales de precisión, listos para su clínica."
+        : "Precision dental instruments, ready for your practice.",
+    image,
+    imageWidth: 1200,
+    imageHeight: 900,
+    imageLink: ctaLink,
+    ctaText:
+      (lang === "es"
+        ? row.cta_text_es || row.cta_text_en
+        : row.cta_text_en || row.cta_text_es) ||
+      (lang === "es" ? "Explorar productos" : "Explore products"),
+    ctaLink,
+    glow: "rgba(147, 164, 186, 0.31)",
+    accent: "#c5d0df",
+    index: String(index + 1).padStart(2, "0"),
+  };
+}
 
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 
@@ -35,10 +92,29 @@ export default function DentalCarouselHero({
   onProductChange,
 }: DentalCarouselHeroProps) {
   const { lang } = useLanguage();
-  const heroSlides = useMemo(() => getHeroSlides(lang), [lang]);
+  const [dbHeroSlides, setDbHeroSlides] = useState<DbHeroSlideRow[]>([]);
+  const [heroLoadError, setHeroLoadError] = useState(false);
+  const liveHeroSlides = useMemo(
+    () =>
+      dbHeroSlides
+        .map((row, index) => mapDbRowToHeroSlide(row, lang, index))
+        .filter((slide): slide is HeroSlide => slide !== null),
+    [dbHeroSlides, lang],
+  );
+  const defaultHeroSlides = useMemo(() => getHeroSlides(lang), [lang]);
+  const heroSlides = useMemo(
+    () => [
+      ...liveHeroSlides,
+      ...defaultHeroSlides.filter(
+        (slide) => !liveHeroSlides.some((liveSlide) => liveSlide.id === slide.id),
+      ),
+    ],
+    [defaultHeroSlides, liveHeroSlides],
+  );
   const [failedImageId, setFailedImageId] = useState<string | null>(null);
   const [loadedImageId, setLoadedImageId] = useState<string | null>(null);
   const [isProductHovered, setIsProductHovered] = useState(false);
+  const hasSelectedInitialLiveSlide = useRef(false);
   const prefersReducedMotion = useSyncExternalStore(
     subscribeToReducedMotion,
     getReducedMotionPreference,
@@ -51,6 +127,48 @@ export default function DentalCarouselHero({
   );
   const activeSlide = heroSlides[activeIndex];
   const glowStyle = { "--slide-glow": activeSlide.glow } as CSSProperties;
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadLiveHeroSlides() {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from("hero_slides")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true });
+
+        if (error) throw error;
+        if (!active) return;
+
+        setDbHeroSlides((data ?? []) as DbHeroSlideRow[]);
+        setHeroLoadError(false);
+      } catch (error) {
+        console.error("Failed to load hero slides from Supabase.", error);
+        if (active) setHeroLoadError(true);
+      }
+    }
+
+    loadLiveHeroSlides();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!heroSlides.some((slide) => slide.id === activeProductId)) {
+      onProductChange(heroSlides[0].id);
+    }
+  }, [activeProductId, heroSlides, onProductChange]);
+
+  useEffect(() => {
+    if (hasSelectedInitialLiveSlide.current || liveHeroSlides.length === 0) return;
+
+    hasSelectedInitialLiveSlide.current = true;
+    onProductChange(liveHeroSlides[0].id);
+  }, [liveHeroSlides, onProductChange]);
 
   useEffect(() => {
     if (prefersReducedMotion) {
@@ -120,9 +238,16 @@ export default function DentalCarouselHero({
             ))}
           </h1>
           <p className="hero-description">{activeSlide.description}</p>
+          {heroLoadError && (
+            <p className="hero-description" role="status">
+              {lang === "es"
+                ? "No se pudieron cargar los banners; se muestran los destacados predeterminados."
+                : "Hero slides could not be loaded; showing the default featured slides."}
+            </p>
+          )}
           <div className="hero-actions">
-            <Link className="button-primary" href="/products">
-              {lang === "es" ? "Explorar productos" : "Explore products"}{" "}
+            <Link className="button-primary" href={activeSlide.ctaLink}>
+              {activeSlide.ctaText}{" "}
               <span aria-hidden="true">↗</span>
             </Link>
             <span className="hero-note">
@@ -170,7 +295,7 @@ export default function DentalCarouselHero({
             {failedImageId !== activeSlide.id && (
               <Link
                 className="hero-product-link"
-                href={`/products#product-${activeSlide.id}`}
+                href={activeSlide.imageLink}
                 aria-label={
                   lang === "es"
                     ? `Ver ${activeSlide.productName} en el catálogo`
@@ -184,6 +309,7 @@ export default function DentalCarouselHero({
                   width={activeSlide.imageWidth}
                   height={activeSlide.imageHeight}
                   sizes="(max-width: 640px) 78vw, 40vw"
+                  unoptimized={/^https?:\/\//i.test(activeSlide.image)}
                   onLoad={() => setLoadedImageId(activeSlide.id)}
                   onError={() => setFailedImageId(activeSlide.id)}
                 />
@@ -277,6 +403,7 @@ export default function DentalCarouselHero({
                   width={slide.imageWidth}
                   height={slide.imageHeight}
                   sizes="60px"
+                  unoptimized={/^https?:\/\//i.test(slide.image)}
                 />
                 <span className="thumbnail-number">{slide.index}</span>
                 <span className="thumbnail-title">{slide.productName}</span>

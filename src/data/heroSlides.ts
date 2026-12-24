@@ -12,6 +12,9 @@ export type HeroSlide = {
   image: string;
   imageWidth: number;
   imageHeight: number;
+  imageLink: string;
+  ctaText: string;
+  ctaLink: string;
   glow: string;
   accent: string;
   index: string;
@@ -149,6 +152,9 @@ export function getHeroSlides(lang: Lang = "es"): HeroSlide[] {
       image: product.image,
       imageWidth: product.imageWidth,
       imageHeight: product.imageHeight,
+      imageLink: `/products#product-${featured.id}`,
+      ctaText: lang === "es" ? "Explorar productos" : "Explore products",
+      ctaLink: "/products",
       glow: featured.glow,
       accent: featured.accent,
       index: String(index + 1).padStart(2, "0"),

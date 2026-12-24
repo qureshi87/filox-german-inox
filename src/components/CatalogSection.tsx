@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { brand } from "@/config/brand";
 import { useLanguage } from "@/context/LanguageContext";
+import { createClient } from "@/lib/supabase/client";
 import {
   catalogDeclaredCount,
   catalogProducts,
@@ -11,11 +12,73 @@ import {
 } from "@/data/catalog";
 import { localizeProduct } from "@/data/productTranslations";
 
+interface DbProductRow {
+  id: string;
+  name?: string | null;
+  title?: string | null;
+  name_en?: string | null;
+  name_es?: string | null;
+  sku?: string | null;
+  category?: string | null;
+  description?: string | null;
+  description_en?: string | null;
+  description_es?: string | null;
+  price_mxn?: number | string | null;
+  price?: number | string | null;
+  image_url?: string | null;
+  image?: string | null;
+  is_active?: boolean | null;
+  sort_order?: number | null;
+  created_at?: string | null;
+}
+
 const mxnFormatter = new Intl.NumberFormat("es-MX", {
   style: "currency",
   currency: brand.currency,
   maximumFractionDigits: 0,
 });
+
+function parsePriceMxn(row: DbProductRow): number {
+  const raw = row.price_mxn ?? row.price ?? 0;
+  if (typeof raw === "number" && Number.isFinite(raw)) return raw;
+  const cleaned = String(raw).replace(/[^0-9.]/g, "");
+  const parsed = Number.parseFloat(cleaned);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function mapDbRowToCatalogProduct(
+  row: DbProductRow,
+  lang: "en" | "es",
+): CatalogProduct | null {
+  const name = (
+    (lang === "es" ? row.name_es || row.name_en : row.name_en || row.name_es) ||
+    row.name ||
+    row.title ||
+    ""
+  ).trim();
+  if (!name) return null;
+
+  const imageUrl = (row.image_url || row.image || "").trim();
+  const description = (
+    (lang === "es"
+      ? row.description_es || row.description_en
+      : row.description_en || row.description_es) ||
+    row.description ||
+    ""
+  ).trim();
+
+  return {
+    id: String(row.id),
+    name,
+    description:
+      description ||
+      (row.category ? `${row.category} · Filox German Inox` : "Filox German Inox"),
+    priceMxn: parsePriceMxn(row),
+    image: imageUrl || "/images/placeholder-instrument.png",
+    imageWidth: 800,
+    imageHeight: 600,
+  };
+}
 
 export default function CatalogSection() {
   const { lang, t } = useLanguage();
@@ -25,6 +88,8 @@ export default function CatalogSection() {
     null,
   );
   const [selectedQuantity, setSelectedQuantity] = useState(1);
+  const [dbProducts, setDbProducts] = useState<CatalogProduct[]>([]);
+  const [catalogLoadError, setCatalogLoadError] = useState(false);
 
   // Inline Order Form States
   const [showOrderForm, setShowOrderForm] = useState(false);
@@ -37,10 +102,60 @@ export default function CatalogSection() {
 
   const dialogRef = useRef<HTMLDialogElement>(null);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadLiveProducts() {
+      try {
+        const supabase = createClient();
+
+        const { data, error } = await supabase
+          .from("products")
+          .select("*")
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true });
+
+        if (error) {
+          throw error;
+        }
+
+        if (!active) return;
+
+        const mapped = (data as DbProductRow[])
+          .map((row) => mapDbRowToCatalogProduct(row, lang))
+          .filter((item): item is CatalogProduct => item !== null);
+
+        setDbProducts(mapped);
+      } catch (error) {
+        console.error("Failed to load live products from Supabase.", error);
+        if (active) setCatalogLoadError(true);
+      }
+    }
+
+    loadLiveProducts();
+    return () => {
+      active = false;
+    };
+  }, [lang]);
+
+  const mergedProducts = useMemo(() => {
+    const dbIds = new Set(dbProducts.map((p) => p.id.toLowerCase()));
+    const dbNames = new Set(dbProducts.map((p) => p.name.trim().toLowerCase()));
+
+    const remainingStatic = catalogProducts.filter(
+      (p) =>
+        !dbIds.has(p.id.toLowerCase()) &&
+        !dbNames.has(p.name.trim().toLowerCase()),
+    );
+
+    return [...dbProducts, ...remainingStatic];
+  }, [dbProducts]);
+
   const localizedProducts = useMemo(
-    () => catalogProducts.map((product) => localizeProduct(product, lang)),
-    [lang],
+    () => mergedProducts.map((product) => localizeProduct(product, lang)),
+    [lang, mergedProducts],
   );
+
   const selectedProduct =
     localizedProducts.find((product) => product.id === selectedProductId) ??
     null;
@@ -169,15 +284,17 @@ export default function CatalogSection() {
     }
   }
 
+  const totalCatalogCount = Math.max(catalogDeclaredCount, mergedProducts.length);
+
   return (
     <section className="catalog-section" id="catalog">
       <div className="section-topline">
         <span>
-          {catalogProducts.length}{" "}
+          {mergedProducts.length}{" "}
           {lang === "es" ? "FOTOS DE PRODUCTOS" : "PRODUCT PHOTOS"}
         </span>
         <span>
-          {catalogDeclaredCount}{" "}
+          {totalCatalogCount}{" "}
           {lang === "es" ? "REFERENCIAS DE CATÁLOGO" : "CATALOG REFERENCES"}
         </span>
       </div>
@@ -219,77 +336,88 @@ export default function CatalogSection() {
           {t.catalog.priceNote}
         </span>
       </div>
+      {catalogLoadError && (
+        <p role="status">
+          {lang === "es"
+            ? "No se pudieron cargar los productos recientes; se muestra el catálogo."
+            : "Live products could not be loaded; showing the catalog."}
+        </p>
+      )}
 
       {filteredProducts.length > 0 ? (
         <div className="product-grid">
-          {filteredProducts.map((product, index) => (
-            <article
-              className="product-card"
-              id={`product-${product.id}`}
-              key={product.id}
-            >
-              <button
-                className="product-card-trigger"
-                type="button"
-                onClick={() => {
-                  resetOrderForm();
-                  setSelectedQuantity(1);
-                  setSelectedProductId(product.id);
-                }}
-                aria-label={
-                  lang === "es"
-                    ? `Ver detalles de ${product.name}`
-                    : `View details for ${product.name}`
-                }
+          {filteredProducts.map((product, index) => {
+            const isExternalUrl = /^https?:\/\//i.test(product.image);
+            return (
+              <article
+                className="product-card"
+                id={`product-${product.id}`}
+                key={product.id}
               >
-                <div className="product-image-wrap">
-                  <span className="product-number">
-                    F / {String(index + 1).padStart(2, "0")}
-                  </span>
-                  {!failedImages.includes(product.id) && (
-                    <Image
-                      className="product-image"
-                      src={product.image}
-                      alt=""
-                      loading="lazy"
-                      width={product.imageWidth}
-                      height={product.imageHeight}
-                      sizes="(max-width: 640px) 45vw, (max-width: 900px) 30vw, 22vw"
-                      onError={() => markImageFailed(product.id)}
-                    />
-                  )}
-                  {failedImages.includes(product.id) && (
-                    <span className="product-image-fallback" aria-hidden="true">
-                      FILOX
-                    </span>
-                  )}
-                </div>
-                <h3>{product.name}</h3>
-                <p>{product.description}</p>
-              </button>
-              <div className="product-card-bottom">
-                <span className="product-price">
-                  Est. {mxnFormatter.format(product.priceMxn)}
-                </span>
-                <a
-                  href={`${brand.whatsappHref}${whatsappSeparator}text=${encodeURIComponent(
-                    lang === "es"
-                      ? `Hola, quisiera cotizar ${product.name}.`
-                      : `Hello, I would like a quote for ${product.name}.`,
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  className="product-card-trigger"
+                  type="button"
+                  onClick={() => {
+                    resetOrderForm();
+                    setSelectedQuantity(1);
+                    setSelectedProductId(product.id);
+                  }}
                   aria-label={
                     lang === "es"
-                      ? `Solicitar cotización para ${product.name}`
-                      : `Request a quote for ${product.name}`
+                      ? `Ver detalles de ${product.name}`
+                      : `View details for ${product.name}`
                   }
                 >
-                  ↗
-                </a>
-              </div>
-            </article>
-          ))}
+                  <div className="product-image-wrap">
+                    <span className="product-number">
+                      F / {String(index + 1).padStart(2, "0")}
+                    </span>
+                    {!failedImages.includes(product.id) && (
+                      <Image
+                        className="product-image"
+                        src={product.image}
+                        alt=""
+                        loading="lazy"
+                        unoptimized={isExternalUrl}
+                        width={product.imageWidth}
+                        height={product.imageHeight}
+                        sizes="(max-width: 640px) 45vw, (max-width: 900px) 30vw, 22vw"
+                        onError={() => markImageFailed(product.id)}
+                      />
+                    )}
+                    {failedImages.includes(product.id) && (
+                      <span className="product-image-fallback" aria-hidden="true">
+                        FILOX
+                      </span>
+                    )}
+                  </div>
+                  <h3>{product.name}</h3>
+                  <p>{product.description}</p>
+                </button>
+                <div className="product-card-bottom">
+                  <span className="product-price">
+                    Est. {mxnFormatter.format(product.priceMxn)}
+                  </span>
+                  <a
+                    href={`${brand.whatsappHref}${whatsappSeparator}text=${encodeURIComponent(
+                      lang === "es"
+                        ? `Hola, quisiera cotizar ${product.name}.`
+                        : `Hello, I would like a quote for ${product.name}.`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={
+                      lang === "es"
+                        ? `Solicitar cotización para ${product.name}`
+                        : `Request a quote for ${product.name}`
+                    }
+                  >
+                    ↗
+                  </a>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className="empty-state">
@@ -320,11 +448,11 @@ export default function CatalogSection() {
               <span>{t.catalog.dialogHeader}</span>
               <span className="product-dialog-counter">
                 {String(
-                  catalogProducts.findIndex(
+                  mergedProducts.findIndex(
                     (product) => product.id === selectedProduct.id,
                   ) + 1,
                 ).padStart(2, "0")}{" "}
-                / {String(catalogProducts.length).padStart(2, "0")}
+                / {String(mergedProducts.length).padStart(2, "0")}
               </span>
               <button
                 autoFocus
@@ -345,7 +473,7 @@ export default function CatalogSection() {
                 <span className="product-dialog-index">
                   F /{" "}
                   {String(
-                    catalogProducts.findIndex(
+                    mergedProducts.findIndex(
                       (product) => product.id === selectedProduct.id,
                     ) + 1,
                   ).padStart(2, "0")}
@@ -355,6 +483,7 @@ export default function CatalogSection() {
                     className="product-dialog-image"
                     src={selectedProduct.image}
                     alt={selectedProduct.name}
+                    unoptimized={/^https?:\/\//i.test(selectedProduct.image)}
                     width={selectedProduct.imageWidth}
                     height={selectedProduct.imageHeight}
                     sizes="(max-width: 640px) 80vw, 330px"
