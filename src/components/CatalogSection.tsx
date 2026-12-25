@@ -236,6 +236,51 @@ export default function CatalogSection() {
     ? `${brand.whatsappHref}${whatsappSeparator}text=${encodeURIComponent(orderMessage)}`
     : brand.whatsappHref;
 
+  async function handleSendWhatsApp(event: React.MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if (!selectedProduct) return;
+
+    if (!customerName.trim() || !customerPhone.trim()) {
+      setEmailStatus(t.catalog.emailRequired);
+      return;
+    }
+
+    const estimatedTotal = selectedProduct.priceMxn * selectedQuantity;
+    setSendingEmail(true);
+    setEmailStatus(null);
+
+    try {
+      const response = await fetch("/api/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: customerName.trim(),
+          phone: customerPhone.trim(),
+          city: customerCity.trim(),
+          note: customerNote.trim(),
+          productName: selectedProduct.name,
+          productId: selectedProduct.id,
+          quantity: selectedQuantity,
+          unitPrice: mxnFormatter.format(selectedProduct.priceMxn),
+          total: mxnFormatter.format(estimatedTotal),
+          currency: brand.currency,
+          sendEmail: false,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data?.error || "Failed to save order.");
+      }
+      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      setEmailStatus(
+        error instanceof Error ? error.message : "Could not save the order.",
+      );
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
   async function handleSendEmail() {
     if (!selectedProduct) return;
 
@@ -258,6 +303,7 @@ export default function CatalogSection() {
           city: customerCity.trim(),
           note: customerNote.trim(),
           productName: selectedProduct.name,
+          productId: selectedProduct.id,
           quantity: selectedQuantity,
           unitPrice: mxnFormatter.format(selectedProduct.priceMxn),
           total: mxnFormatter.format(estimatedTotal),
@@ -602,6 +648,7 @@ export default function CatalogSection() {
                         href={whatsappUrl}
                         target="_blank"
                         rel="noreferrer"
+                        onClick={handleSendWhatsApp}
                       >
                         {t.catalog.sendWhatsApp} <span aria-hidden="true">↗</span>
                       </a>

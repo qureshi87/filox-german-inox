@@ -32,6 +32,12 @@ interface OrderRow {
   company_name: string;
   country: string;
   email: string;
+  phone?: string | null;
+  city?: string | null;
+  note?: string | null;
+  product_name?: string | null;
+  quantity?: number | null;
+  unit_price?: number | null;
   total_amount: number;
   currency: string;
   status: OrderStatus;
@@ -958,6 +964,16 @@ function OrderCard({
           <p className="text-xs text-slate-400">
             {order.company_name || "Buyer"} • {order.country} • {order.email}
           </p>
+          {(order.product_name || order.quantity) && (
+            <p className="text-xs text-blue-300">
+              {order.product_name || "Product"} × {order.quantity ?? 1}
+            </p>
+          )}
+          {(order.phone || order.city || order.note) && (
+            <p className="mt-1 text-xs text-slate-400">
+              {[order.phone, order.city, order.note].filter(Boolean).join(" • ")}
+            </p>
+          )}
         </div>
         <div className="text-right">
           <p className="font-bold text-white">
