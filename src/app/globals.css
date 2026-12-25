@@ -1224,3 +1224,20 @@ html[data-site-theme="forest"] .filox-chat-header span,
 html[data-site-theme="burgundy"] .filox-chat-header span {
   color: var(--theme-accent);
 }
+
+html[data-custom-theme="true"] .hero-section {
+  --slide-glow: color-mix(in srgb, var(--theme-accent) 30%, transparent) !important;
+}
+
+html[data-custom-theme="true"] .thumbnail-button {
+  --thumb-accent: var(--theme-accent) !important;
+}html[data-custom-theme="true"] {
+  --bg: var(--theme-page);
+  --surface: var(--theme-panel);
+  --surface-raised: var(--theme-panel-raised);
+  --text: var(--theme-text);
+  --text-muted: var(--theme-muted);
+  --border: var(--theme-border);
+  --accent: var(--theme-accent);
+  --accent-contrast: var(--theme-accent-contrast);
+}
