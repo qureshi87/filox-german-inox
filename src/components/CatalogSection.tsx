@@ -8,17 +8,18 @@ import { createClient } from "@/lib/supabase/client";
 import {
   catalogDeclaredCount,
   catalogProducts,
+  getCatalogSku,
   type CatalogProduct,
 } from "@/data/catalog";
 import { localizeProduct } from "@/data/productTranslations";
 
 interface DbProductRow {
   id: string;
+  sku?: string | null;
   name?: string | null;
   title?: string | null;
   name_en?: string | null;
   name_es?: string | null;
-  sku?: string | null;
   category?: string | null;
   description?: string | null;
   description_en?: string | null;
@@ -69,6 +70,9 @@ function mapDbRowToCatalogProduct(
 
   return {
     id: String(row.id),
+    sku:
+      row.sku?.trim() ||
+      `FLX-${String(row.id).replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase()}`,
     name,
     description:
       description ||
@@ -148,7 +152,13 @@ export default function CatalogSection() {
         !dbNames.has(p.name.trim().toLowerCase()),
     );
 
-    return [...dbProducts, ...remainingStatic];
+    return [
+      ...dbProducts,
+      ...remainingStatic.map((product) => ({
+        ...product,
+        sku: getCatalogSku(product),
+      })),
+    ];
   }, [dbProducts]);
 
   const localizedProducts = useMemo(
@@ -207,6 +217,7 @@ export default function CatalogSection() {
         ? "Hola, quisiera realizar este pedido con FILOX German Inox:"
         : "Hello, I would like to place this order with FILOX German Inox:",
       `• ${lang === "es" ? "Producto" : "Product"}: ${product.name}`,
+      `• SKU: ${getCatalogSku(product)}`,
       `• ${lang === "es" ? "Cantidad" : "Quantity"}: ${quantity}`,
       `• ${lang === "es" ? "Precio unitario estimado" : "Estimated unit price"}: ${mxnFormatter.format(product.priceMxn)}`,
       `• ${lang === "es" ? "Total estimado" : "Estimated total"}: ${mxnFormatter.format(estimatedTotal)}`,
@@ -246,6 +257,11 @@ export default function CatalogSection() {
     }
 
     const estimatedTotal = selectedProduct.priceMxn * selectedQuantity;
+    const whatsappWindow = window.open(
+      whatsappUrl,
+      "_blank",
+      "noopener,noreferrer",
+    );
     setSendingEmail(true);
     setEmailStatus(null);
 
@@ -259,6 +275,7 @@ export default function CatalogSection() {
           city: customerCity.trim(),
           note: customerNote.trim(),
           productName: selectedProduct.name,
+          productSku: getCatalogSku(selectedProduct),
           productId: selectedProduct.id,
           quantity: selectedQuantity,
           unitPrice: mxnFormatter.format(selectedProduct.priceMxn),
@@ -271,10 +288,11 @@ export default function CatalogSection() {
       if (!response.ok) {
         throw new Error(data?.error || "Failed to save order.");
       }
-      window.open(whatsappUrl, "_blank", "noopener,noreferrer");
     } catch (error) {
       setEmailStatus(
-        error instanceof Error ? error.message : "Could not save the order.",
+        lang === "es"
+          ? `${whatsappWindow ? "WhatsApp se abrió" : "El navegador bloqueó WhatsApp"}, pero el pedido no quedó registrado en administración. ${error instanceof Error ? error.message : "No se pudo guardar."}`
+          : `${whatsappWindow ? "WhatsApp opened" : "The browser blocked WhatsApp"}, but this order was not recorded in admin. ${error instanceof Error ? error.message : "Could not save the order."}`,
       );
     } finally {
       setSendingEmail(false);
@@ -303,6 +321,7 @@ export default function CatalogSection() {
           city: customerCity.trim(),
           note: customerNote.trim(),
           productName: selectedProduct.name,
+          productSku: getCatalogSku(selectedProduct),
           productId: selectedProduct.id,
           quantity: selectedQuantity,
           unitPrice: mxnFormatter.format(selectedProduct.priceMxn),
@@ -438,6 +457,9 @@ export default function CatalogSection() {
                     )}
                   </div>
                   <h3>{product.name}</h3>
+                  <span className="product-card-sku">
+                    SKU · {getCatalogSku(product)}
+                  </span>
                   <p>{product.description}</p>
                 </button>
                 <div className="product-card-bottom">
@@ -447,8 +469,8 @@ export default function CatalogSection() {
                   <a
                     href={`${brand.whatsappHref}${whatsappSeparator}text=${encodeURIComponent(
                       lang === "es"
-                        ? `Hola, quisiera cotizar ${product.name}.`
-                        : `Hello, I would like a quote for ${product.name}.`,
+                        ? `Hola, quisiera cotizar ${product.name} (SKU: ${getCatalogSku(product)}).`
+                        : `Hello, I would like a quote for ${product.name} (SKU: ${getCatalogSku(product)}).`,
                     )}`}
                     target="_blank"
                     rel="noreferrer"
@@ -550,6 +572,9 @@ export default function CatalogSection() {
                 <span className="product-dialog-kicker">FILOX GERMAN INOX</span>
                 <h2 id="product-dialog-title">{selectedProduct.name}</h2>
                 <p>{selectedProduct.description}</p>
+                <span className="product-dialog-sku">
+                  SKU · {getCatalogSku(selectedProduct)}
+                </span>
                 <div className="product-dialog-price">
                   <span>{t.catalog.estimatedPriceEach}</span>
                   <strong>{mxnFormatter.format(selectedProduct.priceMxn)}</strong>
