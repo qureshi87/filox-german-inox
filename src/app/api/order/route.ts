@@ -15,6 +15,7 @@ export async function POST(req: Request) {
       city,
       note,
       productName,
+      productSku,
       productId,
       quantity,
       unitPrice,
@@ -77,8 +78,8 @@ export async function POST(req: Request) {
     const orderPayload: Record<string, unknown> = {
       order_no: orderNo,
       buyer_name: String(name).trim(),
-      company_name: String(city || "Website customer").trim(),
-      country: String(phone).trim(),
+      company_name: "Website customer",
+      country: "Not provided",
       email: String(phone).trim(),
       total_amount: totalAmount,
       currency: String(currency || "MXN").trim(),
@@ -86,46 +87,97 @@ export async function POST(req: Request) {
       tracking_number: null,
       product_id: isUuid ? String(productId) : null,
       product_name: safeSubjectProduct,
+      product_sku: productSku ? String(productSku).trim() : null,
       quantity: qty,
       unit_price: Number.isFinite(parsedUnitPrice) ? parsedUnitPrice : null,
       phone: String(phone).trim(),
       city: String(city || "").trim(),
       note: String(note || "").trim(),
+      customer_email: String(phone).includes("@") ? String(phone).trim() : null,
+      customer_phone: String(phone).includes("@") ? null : String(phone).trim(),
+      customer_city: String(city || "").trim(),
+      customer_note: String(note || "").trim(),
     };
 
-    let orderResult: { data: unknown; error: unknown } | null = null;
-    for (let attempt = 0; attempt < 12; attempt++) {
+    let orderError: unknown = null;
+    const maxInsertAttempts = Object.keys(orderPayload).length + 1;
+    for (let attempt = 0; attempt < maxInsertAttempts; attempt++) {
       const result = await supabase
         .from("orders")
-        .insert(orderPayload)
-        .select("id, order_no")
-        .single();
+        .insert(orderPayload);
 
       if (!result.error) {
-        orderResult = result;
+        orderError = null;
         break;
       }
 
+      orderError = result.error;
       const errorMessage =
         typeof result.error === "object" && result.error && "message" in result.error
           ? String((result.error as { message: unknown }).message)
           : "";
-      const unknownColumn = errorMessage.match(/'([^']+)' column of 'orders'/i);
-      if (!unknownColumn?.[1]) {
+      const unknownColumn = errorMessage.match(
+        /Could not find the '([^']+)' column of 'orders'|column '([^']+)' of relation 'orders' does not exist/i,
+      );
+      const unknownColumnName = unknownColumn?.[1] || unknownColumn?.[2];
+      if (!unknownColumnName) {
         console.error("Supabase order insert error:", result.error);
+        const errorCode =
+          typeof result.error === "object" &&
+          result.error &&
+          "code" in result.error
+            ? String((result.error as { code: unknown }).code)
+            : "";
+        if (errorCode === "42501") {
+          return NextResponse.json(
+            {
+              error:
+                "Supabase blocked the order insert. Apply the public orders insert migration in the Supabase SQL editor.",
+              code: errorCode,
+            },
+            { status: 403 },
+          );
+        }
         return NextResponse.json(
-          { error: "The order could not be saved in Supabase." },
+          {
+            error: "The order could not be saved in Supabase.",
+            details: errorMessage || "Unknown Supabase insert error.",
+          },
           { status: 500 },
         );
       }
 
-      delete orderPayload[unknownColumn[1]];
-      orderResult = result;
+      if (
+        ["product_name", "product_sku", "quantity", "unit_price"].includes(
+          unknownColumnName,
+        )
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "The orders table is missing product detail columns. Run the order/payment migration before accepting orders.",
+            missingColumn: unknownColumnName,
+          },
+          { status: 503 },
+        );
+      }
+
+      delete orderPayload[unknownColumnName];
     }
 
-    if (!orderResult || "error" in orderResult && orderResult.error) {
+    if (orderError) {
+      const details =
+        typeof orderError === "object" &&
+        orderError !== null &&
+        "message" in orderError
+          ? String((orderError as { message: unknown }).message)
+          : "Unknown Supabase insert error.";
+      console.error("Supabase order insert retries exhausted:", orderError);
       return NextResponse.json(
-        { error: "The order could not be saved in Supabase." },
+        {
+          error: "The order could not be saved in Supabase.",
+          details,
+        },
         { status: 500 },
       );
     }
@@ -142,6 +194,7 @@ export async function POST(req: Request) {
             <h2>New Order / Inquiry from FILOX German Inox</h2>
             <p><strong>Order:</strong> ${escapeHtml(orderNo)}</p>
             <p><strong>Product:</strong> ${escapeHtml(String(productName))}</p>
+            <p><strong>SKU:</strong> ${escapeHtml(String(productSku || "Not provided"))}</p>
             <p><strong>Quantity:</strong> ${qty}</p>
             ${unitPrice ? `<p><strong>Unit Price:</strong> ${escapeHtml(String(unitPrice))}</p>` : ""}
             <p><strong>Estimated Total:</strong> ${escapeHtml(String(total ?? "-"))}</p>
@@ -170,12 +223,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      id:
-        typeof orderResult.data === "object" &&
-        orderResult.data !== null &&
-        "id" in orderResult.data
-          ? String((orderResult.data as { id: unknown }).id)
-          : undefined,
       orderNo,
       emailId,
     });
