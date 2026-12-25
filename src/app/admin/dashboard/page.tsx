@@ -5,9 +5,14 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { catalogProducts, getCatalogSku } from "@/data/catalog";
 import {
+  isCustomSiteTheme,
+  isHexColor,
   isSiteColorScheme,
+  publishCustomSiteTheme,
   publishSiteColorScheme,
   siteColorSchemes,
+  type CustomSiteTheme,
+  type CustomSiteThemeDraft,
   type SiteColorScheme,
 } from "@/lib/site-theme";
 
@@ -74,6 +79,7 @@ interface BusinessSettings {
 interface SiteAppearance {
   id: string;
   color_scheme: SiteColorScheme;
+  active_custom_theme_id: string | null;
 }
 
 const emptyBusinessSettings: BusinessSettings = {
@@ -92,6 +98,15 @@ const emptyBusinessSettings: BusinessSettings = {
 const defaultSiteAppearance: SiteAppearance = {
   id: "default",
   color_scheme: "default",
+  active_custom_theme_id: null,
+};
+
+const emptyCustomThemeDraft: CustomSiteThemeDraft = {
+  name: "",
+  page_color: "#f3f7fc",
+  surface_color: "#ffffff",
+  accent_color: "#2764b3",
+  highlight_color: "#25a4a0",
 };
 
 interface OrderEditDraft {
@@ -165,6 +180,15 @@ export default function AdminDashboardPage() {
     null,
   );
   const [savingAppearance, setSavingAppearance] = useState(false);
+  const [customSiteThemes, setCustomSiteThemes] = useState<CustomSiteTheme[]>(
+    [],
+  );
+  const [customThemeDraft, setCustomThemeDraft] =
+    useState<CustomSiteThemeDraft>(emptyCustomThemeDraft);
+  const [editingCustomThemeId, setEditingCustomThemeId] = useState<
+    string | null
+  >(null);
+  const [savingCustomTheme, setSavingCustomTheme] = useState(false);
   const [importingProducts, setImportingProducts] = useState(false);
 
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -296,28 +320,58 @@ export default function AdminDashboardPage() {
       });
     }
 
-    const appearanceRes = await supabase
-      .from("site_settings")
-      .select("id, color_scheme")
-      .eq("id", "default")
-      .maybeSingle();
+    const [appearanceRes, customThemesRes] = await Promise.all([
+      supabase
+        .from("site_settings")
+        .select("id, color_scheme, active_custom_theme_id")
+        .eq("id", "default")
+        .maybeSingle(),
+      supabase
+        .from("site_themes")
+        .select("id, name, page_color, surface_color, accent_color, highlight_color")
+        .order("created_at", { ascending: false }),
+    ]);
+    const customThemes = customThemesRes.error
+      ? []
+      : ((customThemesRes.data ?? []) as CustomSiteTheme[]).filter(
+          isCustomSiteTheme,
+        );
+    setCustomSiteThemes(customThemes);
+
+    const isMissingThemeSchema = (code?: string) =>
+      code === "PGRST205" ||
+      code === "42P01" ||
+      code === "PGRST204" ||
+      code === "42703";
     if (appearanceRes.error) {
-      const isMissingAppearanceTable =
-        appearanceRes.error.code === "PGRST205" ||
-        appearanceRes.error.code === "42P01";
-      setSiteAppearanceError(
-        isMissingAppearanceTable
-          ? "Website themes are not set up yet. Run the site color scheme migration in Supabase SQL Editor."
-          : `Could not load website theme settings: ${appearanceRes.error.message}`,
-      );
+      setSiteAppearanceError(isMissingThemeSchema(appearanceRes.error.code)
+        ? "Website themes are not set up yet. Run the site color scheme migration, then the custom site themes migration in Supabase SQL Editor."
+        : `Could not load website theme settings: ${appearanceRes.error.message}`);
     } else {
       const colorScheme = isSiteColorScheme(appearanceRes.data?.color_scheme)
         ? appearanceRes.data.color_scheme
         : "default";
-      const nextAppearance = { id: "default", color_scheme: colorScheme };
+      const activeCustomTheme = customThemes.find(
+        (theme) => theme.id === appearanceRes.data?.active_custom_theme_id,
+      );
+      const nextAppearance = {
+        id: "default",
+        color_scheme: colorScheme,
+        active_custom_theme_id: activeCustomTheme?.id ?? null,
+      };
       setSiteAppearance(nextAppearance);
+      if (activeCustomTheme) {
+        publishCustomSiteTheme(activeCustomTheme);
+      } else {
+        publishSiteColorScheme(colorScheme);
+      }
+    }
+    if (customThemesRes.error) {
+      setSiteAppearanceError(isMissingThemeSchema(customThemesRes.error.code)
+        ? "Custom themes are not set up yet. Run the custom site themes migration in Supabase SQL Editor."
+        : `Could not load custom website themes: ${customThemesRes.error.message}`);
+    } else if (!appearanceRes.error) {
       setSiteAppearanceError(null);
-      publishSiteColorScheme(colorScheme);
     }
     setLoading(false);
   }, [supabase]);
@@ -517,6 +571,7 @@ export default function AdminDashboardPage() {
         {
           id: "default",
           color_scheme: siteAppearance.color_scheme,
+          active_custom_theme_id: siteAppearance.active_custom_theme_id,
           updated_at: new Date().toISOString(),
         },
         { onConflict: "id" },
@@ -529,8 +584,162 @@ export default function AdminDashboardPage() {
       return;
     }
     setSiteAppearanceError(null);
-    publishSiteColorScheme(siteAppearance.color_scheme);
+    const activeCustomTheme = customSiteThemes.find(
+      (theme) => theme.id === siteAppearance.active_custom_theme_id,
+    );
+    if (siteAppearance.active_custom_theme_id && !activeCustomTheme) {
+      setSiteAppearanceError("The selected custom theme could not be found.");
+      return;
+    }
+    if (activeCustomTheme) {
+      publishCustomSiteTheme(activeCustomTheme);
+    } else {
+      publishSiteColorScheme(siteAppearance.color_scheme);
+    }
     notify("Website color scheme published.");
+  }
+
+  async function saveCustomSiteTheme(event: React.FormEvent) {
+    event.preventDefault();
+    const name = customThemeDraft.name.trim();
+    if (
+      !name ||
+      name.length > 40 ||
+      ![
+        customThemeDraft.page_color,
+        customThemeDraft.surface_color,
+        customThemeDraft.accent_color,
+        customThemeDraft.highlight_color,
+      ].every(isHexColor)
+    ) {
+      setSiteAppearanceError(
+        "Enter a theme name (up to 40 characters) and valid colors.",
+      );
+      return;
+    }
+
+    setSavingCustomTheme(true);
+    setSiteAppearanceError(null);
+    const themePayload = { ...customThemeDraft, name };
+    const themeResult = editingCustomThemeId
+      ? await supabase
+          .from("site_themes")
+          .update({ ...themePayload, updated_at: new Date().toISOString() })
+          .eq("id", editingCustomThemeId)
+          .select(
+            "id, name, page_color, surface_color, accent_color, highlight_color",
+          )
+          .single()
+      : await supabase
+          .from("site_themes")
+          .insert(themePayload)
+          .select(
+            "id, name, page_color, surface_color, accent_color, highlight_color",
+          )
+          .single();
+    setSavingCustomTheme(false);
+    if (themeResult.error) {
+      setSiteAppearanceError(
+        `Custom theme could not be saved: ${themeResult.error.message}`,
+      );
+      return;
+    }
+    if (!isCustomSiteTheme(themeResult.data)) {
+      setSiteAppearanceError("Supabase returned invalid custom theme data.");
+      return;
+    }
+
+    const savedTheme = themeResult.data;
+    setCustomSiteThemes((current) => [
+      savedTheme,
+      ...current.filter((theme) => theme.id !== savedTheme.id),
+    ]);
+    const { error: appearanceError } = await supabase
+      .from("site_settings")
+      .upsert(
+        {
+          id: "default",
+          color_scheme: "default",
+          active_custom_theme_id: savedTheme.id,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
+    if (appearanceError) {
+      setSiteAppearanceError(
+        `Theme was saved, but could not be published: ${appearanceError.message}`,
+      );
+      return;
+    }
+
+    setSiteAppearance({
+      id: "default",
+      color_scheme: "default",
+      active_custom_theme_id: savedTheme.id,
+    });
+    publishCustomSiteTheme(savedTheme);
+    setCustomThemeDraft(emptyCustomThemeDraft);
+    setEditingCustomThemeId(null);
+    setSiteAppearanceError(null);
+    notify("Custom theme saved and published.");
+  }
+
+  function editCustomSiteTheme(theme: CustomSiteTheme) {
+    setEditingCustomThemeId(theme.id);
+    setCustomThemeDraft({
+      name: theme.name,
+      page_color: theme.page_color,
+      surface_color: theme.surface_color,
+      accent_color: theme.accent_color,
+      highlight_color: theme.highlight_color,
+    });
+  }
+
+  async function deleteCustomSiteTheme(theme: CustomSiteTheme) {
+    if (!window.confirm(`Delete the custom theme "${theme.name}"?`)) return;
+    const isActive = siteAppearance.active_custom_theme_id === theme.id;
+    if (isActive) {
+      const { error: appearanceError } = await supabase
+        .from("site_settings")
+        .upsert(
+          {
+            id: "default",
+            color_scheme: "default",
+            active_custom_theme_id: null,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" },
+        );
+      if (appearanceError) {
+        setSiteAppearanceError(
+          `Could not switch away from this theme: ${appearanceError.message}`,
+        );
+        return;
+      }
+    }
+
+    const { error: deleteError } = await supabase
+      .from("site_themes")
+      .delete()
+      .eq("id", theme.id);
+    if (deleteError) {
+      setSiteAppearanceError(
+        `Custom theme could not be deleted: ${deleteError.message}`,
+      );
+      return;
+    }
+    setCustomSiteThemes((current) =>
+      current.filter((item) => item.id !== theme.id),
+    );
+    if (editingCustomThemeId === theme.id) {
+      setEditingCustomThemeId(null);
+      setCustomThemeDraft(emptyCustomThemeDraft);
+    }
+    if (isActive) {
+      setSiteAppearance(defaultSiteAppearance);
+      publishSiteColorScheme("default");
+    }
+    notify(`Custom theme "${theme.name}" deleted.`);
   }
 
   async function importProductFile(file: File) {
@@ -1233,11 +1442,15 @@ export default function AdminDashboardPage() {
                       type="radio"
                       name="site-color-scheme"
                       value={scheme.id}
-                      checked={siteAppearance.color_scheme === scheme.id}
+                      checked={
+                        !siteAppearance.active_custom_theme_id &&
+                        siteAppearance.color_scheme === scheme.id
+                      }
                       onChange={() => {
                         setSiteAppearance({
                           id: "default",
                           color_scheme: scheme.id,
+                          active_custom_theme_id: null,
                         });
                         publishSiteColorScheme(scheme.id);
                       }}
@@ -1266,6 +1479,91 @@ export default function AdminDashboardPage() {
                   </label>
                 ))}
               </div>
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-white">
+                  Your custom themes
+                </h3>
+                {customSiteThemes.length ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {customSiteThemes.map((theme) => (
+                      <div
+                        key={theme.id}
+                        className={`rounded-xl border p-3 ${
+                          siteAppearance.active_custom_theme_id === theme.id
+                            ? "border-blue-500 bg-blue-950/30"
+                            : "border-slate-700 bg-slate-950/60"
+                        }`}
+                      >
+                        <label className="flex cursor-pointer items-start gap-3">
+                          <input
+                            type="radio"
+                            name="site-color-scheme"
+                            value={`custom-${theme.id}`}
+                            checked={
+                              siteAppearance.active_custom_theme_id ===
+                              theme.id
+                            }
+                            onChange={() => {
+                              setSiteAppearance({
+                                id: "default",
+                                color_scheme: "default",
+                                active_custom_theme_id: theme.id,
+                              });
+                              publishCustomSiteTheme(theme);
+                            }}
+                            className="mt-1 accent-blue-500"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="mt-0.5 grid h-10 w-10 shrink-0 grid-cols-2 grid-rows-2 overflow-hidden rounded-lg border border-white/20"
+                          >
+                            {[
+                              theme.page_color,
+                              theme.surface_color,
+                              theme.accent_color,
+                              theme.highlight_color,
+                            ].map((color) => (
+                              <span
+                                key={color}
+                                className="block"
+                                style={{ backgroundColor: color }}
+                              />
+                            ))}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-white">
+                              {theme.name}
+                            </span>
+                            <span className="mt-1 block text-xs text-slate-400">
+                              Custom four-color palette
+                            </span>
+                          </span>
+                        </label>
+                        <div className="mt-3 flex gap-2 pl-7">
+                          <button
+                            type="button"
+                            onClick={() => editCustomSiteTheme(theme)}
+                            className="rounded-md border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteCustomSiteTheme(theme)}
+                            className="rounded-md border border-red-900 px-3 py-1.5 text-xs text-red-300 hover:bg-red-950"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500">
+                    Create a custom palette below to keep it here for reuse.
+                  </p>
+                )}
+              </div>
               <p className="text-xs text-slate-500">
                 The preview link only applies the selected palette in that tab.
                 Save to publish the change across the website.
@@ -1279,13 +1577,109 @@ export default function AdminDashboardPage() {
                   {savingAppearance ? "Publishing..." : "Save and publish theme"}
                 </button>
                 <a
-                  href={`/?themePreview=${siteAppearance.color_scheme}`}
+                  href={
+                    siteAppearance.active_custom_theme_id
+                      ? `/?themePreviewCustom=${siteAppearance.active_custom_theme_id}`
+                      : `/?themePreview=${siteAppearance.color_scheme}`
+                  }
                   target="_blank"
                   rel="noreferrer"
                   className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800"
                 >
                   Preview website
                 </a>
+              </div>
+            </form>
+            <form
+              onSubmit={saveCustomSiteTheme}
+              className="mt-5 space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6"
+            >
+              <div>
+                <h2 className="text-base font-semibold text-white">
+                  {editingCustomThemeId ? "Edit custom theme" : "Create a custom theme"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Choose four colors. Text color is automatically selected for
+                  contrast, and the hero carousel follows your accent colors.
+                </p>
+              </div>
+              <label className="block space-y-1.5 text-sm text-slate-300">
+                <span>Theme name</span>
+                <input
+                  required
+                  maxLength={40}
+                  value={customThemeDraft.name}
+                  onChange={(event) =>
+                    setCustomThemeDraft({
+                      ...customThemeDraft,
+                      name: event.target.value,
+                    })
+                  }
+                  placeholder="e.g. Ocean Teal"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+                />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(
+                  [
+                    ["page_color", "Page background"],
+                    ["surface_color", "Cards and panels"],
+                    ["accent_color", "Primary accent"],
+                    ["highlight_color", "Secondary highlight"],
+                  ] as [
+                    keyof Omit<CustomSiteThemeDraft, "name">,
+                    string,
+                  ][]
+                ).map(([field, label]) => (
+                  <label
+                    key={field}
+                    className="flex items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-sm text-slate-300"
+                  >
+                    <span>{label}</span>
+                    <span className="flex items-center gap-2">
+                      <code className="text-xs text-slate-500">
+                        {customThemeDraft[field]}
+                      </code>
+                      <input
+                        type="color"
+                        aria-label={label}
+                        value={customThemeDraft[field]}
+                        onChange={(event) =>
+                          setCustomThemeDraft({
+                            ...customThemeDraft,
+                            [field]: event.target.value,
+                          })
+                        }
+                        className="h-9 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
+                      />
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="submit"
+                  disabled={savingCustomTheme}
+                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                >
+                  {savingCustomTheme
+                    ? "Saving..."
+                    : editingCustomThemeId
+                      ? "Save and publish changes"
+                      : "Create and publish theme"}
+                </button>
+                {editingCustomThemeId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCustomThemeId(null);
+                      setCustomThemeDraft(emptyCustomThemeDraft);
+                    }}
+                    className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800"
+                  >
+                    Cancel edit
+                  </button>
+                )}
               </div>
             </form>
           </section>
