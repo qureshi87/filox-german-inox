@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import ChatWidget from "@/components/ChatWidget";
+import SiteThemeSync from "@/components/SiteThemeSync";
 import { LanguageProvider } from "@/context/LanguageContext";
 import "./globals.css";
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <LanguageProvider>
           {children}
           <ChatWidget />
+          <SiteThemeSync />
         </LanguageProvider>
       </body>
     </html>

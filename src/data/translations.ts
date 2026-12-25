@@ -14,7 +14,7 @@ export const translations = {
       title: "Explorar productos",
       intro:
         "Instrumentos dentales y esenciales para su clínica, listos para su equipo.",
-      searchPlaceholder: "Buscar productos...",
+      searchPlaceholder: "Buscar producto o SKU...",
       allProducts: "Todos los productos",
       shown: "mostrados",
       priceNote: "ESTIMADO · MXN",
@@ -87,7 +87,7 @@ export const translations = {
       title: "Explore products",
       intro:
         "Dental instruments and practice essentials, ready for your team.",
-      searchPlaceholder: "Search products...",
+      searchPlaceholder: "Search products or SKU...",
       allProducts: "All products",
       shown: "shown",
       priceNote: "ESTIMATED · MXN",

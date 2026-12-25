@@ -4,8 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { catalogProducts, getCatalogSku } from "@/data/catalog";
+import {
+  isSiteColorScheme,
+  publishSiteColorScheme,
+  siteColorSchemes,
+  type SiteColorScheme,
+} from "@/lib/site-theme";
 
-type Tab = "overview" | "orders" | "products" | "payments" | "hero";
+type Tab = "overview" | "orders" | "products" | "payments" | "appearance" | "hero";
 type OrderStatus = "received" | "pending" | "shipped" | "cancelled";
 type PaymentStatus = "unpaid" | "partial" | "paid" | "refunded";
 type PaymentMethod =
@@ -65,6 +71,11 @@ interface BusinessSettings {
   payment_instructions: string;
 }
 
+interface SiteAppearance {
+  id: string;
+  color_scheme: SiteColorScheme;
+}
+
 const emptyBusinessSettings: BusinessSettings = {
   id: "default",
   business_name: "FILOX German Inox",
@@ -76,6 +87,11 @@ const emptyBusinessSettings: BusinessSettings = {
   swift_bic: "",
   bank_address: "",
   payment_instructions: "",
+};
+
+const defaultSiteAppearance: SiteAppearance = {
+  id: "default",
+  color_scheme: "default",
 };
 
 interface OrderEditDraft {
@@ -143,6 +159,12 @@ export default function AdminDashboardPage() {
     useState<BusinessSettings>(emptyBusinessSettings);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
+  const [siteAppearance, setSiteAppearance] =
+    useState<SiteAppearance>(defaultSiteAppearance);
+  const [siteAppearanceError, setSiteAppearanceError] = useState<string | null>(
+    null,
+  );
+  const [savingAppearance, setSavingAppearance] = useState(false);
   const [importingProducts, setImportingProducts] = useState(false);
 
   const [products, setProducts] = useState<ProductRow[]>([]);
@@ -272,6 +294,30 @@ export default function AdminDashboardPage() {
         ...emptyBusinessSettings,
         ...(settingsRes.data as Partial<BusinessSettings> | null),
       });
+    }
+
+    const appearanceRes = await supabase
+      .from("site_settings")
+      .select("id, color_scheme")
+      .eq("id", "default")
+      .maybeSingle();
+    if (appearanceRes.error) {
+      const isMissingAppearanceTable =
+        appearanceRes.error.code === "PGRST205" ||
+        appearanceRes.error.code === "42P01";
+      setSiteAppearanceError(
+        isMissingAppearanceTable
+          ? "Website themes are not set up yet. Run the site color scheme migration in Supabase SQL Editor."
+          : `Could not load website theme settings: ${appearanceRes.error.message}`,
+      );
+    } else {
+      const colorScheme = isSiteColorScheme(appearanceRes.data?.color_scheme)
+        ? appearanceRes.data.color_scheme
+        : "default";
+      const nextAppearance = { id: "default", color_scheme: colorScheme };
+      setSiteAppearance(nextAppearance);
+      setSiteAppearanceError(null);
+      publishSiteColorScheme(colorScheme);
     }
     setLoading(false);
   }, [supabase]);
@@ -459,6 +505,32 @@ export default function AdminDashboardPage() {
     setSettingsError(null);
     notify("Bank and payment instructions saved.");
     await loadAll();
+  }
+
+  async function saveSiteAppearance(event: React.FormEvent) {
+    event.preventDefault();
+    setSavingAppearance(true);
+    setError(null);
+    const { error: saveError } = await supabase
+      .from("site_settings")
+      .upsert(
+        {
+          id: "default",
+          color_scheme: siteAppearance.color_scheme,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
+    setSavingAppearance(false);
+    if (saveError) {
+      setSiteAppearanceError(
+        `Website theme could not be saved: ${saveError.message}`,
+      );
+      return;
+    }
+    setSiteAppearanceError(null);
+    publishSiteColorScheme(siteAppearance.color_scheme);
+    notify("Website color scheme published.");
   }
 
   async function importProductFile(file: File) {
@@ -884,6 +956,7 @@ export default function AdminDashboardPage() {
             ["orders", "Orders & Payments"],
             ["products", "Products"],
             ["payments", "Payment Settings"],
+            ["appearance", "Website Theme"],
             ["hero", "Hero Section"],
           ] as [Tab, string][]
         ).map(([id, label]) => (
@@ -1123,6 +1196,98 @@ export default function AdminDashboardPage() {
                 </p>
               </div>
             </div>
+          </section>
+        )}
+
+        {activeTab === "appearance" && (
+          <section className="mx-auto max-w-4xl">
+            <form
+              onSubmit={saveSiteAppearance}
+              className="space-y-5 rounded-xl border border-slate-800 bg-slate-900 p-5 sm:p-6"
+            >
+              <div>
+                <h2 className="text-lg font-semibold text-white">
+                  Website color scheme
+                </h2>
+                <p className="mt-1 text-sm leading-6 text-slate-400">
+                  Choose a palette and open the website preview before
+                  publishing it for every visitor.
+                </p>
+              </div>
+              {siteAppearanceError && (
+                <p className="rounded-lg border border-amber-700 bg-amber-950/50 p-3 text-sm text-amber-200">
+                  {siteAppearanceError}
+                </p>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {siteColorSchemes.map((scheme) => (
+                  <label
+                    key={scheme.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 transition ${
+                      siteAppearance.color_scheme === scheme.id
+                        ? "border-blue-500 bg-blue-950/30"
+                        : "border-slate-700 bg-slate-950/60 hover:border-slate-500"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="site-color-scheme"
+                      value={scheme.id}
+                      checked={siteAppearance.color_scheme === scheme.id}
+                      onChange={() => {
+                        setSiteAppearance({
+                          id: "default",
+                          color_scheme: scheme.id,
+                        });
+                        publishSiteColorScheme(scheme.id);
+                      }}
+                      className="mt-1 accent-blue-500"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="mt-0.5 grid h-10 w-10 shrink-0 grid-cols-2 grid-rows-2 overflow-hidden rounded-lg border border-white/20"
+                    >
+                      {scheme.colors.map((color) => (
+                        <span
+                          key={color}
+                          className="block"
+                          style={{ backgroundColor: color }}
+                        />
+                      ))}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-white">
+                        {scheme.name}
+                      </span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-400">
+                        {scheme.description}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">
+                The preview link only applies the selected palette in that tab.
+                Save to publish the change across the website.
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={savingAppearance}
+                  className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
+                >
+                  {savingAppearance ? "Publishing..." : "Save and publish theme"}
+                </button>
+                <a
+                  href={`/?themePreview=${siteAppearance.color_scheme}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-lg border border-slate-700 px-4 py-2.5 text-sm text-slate-200 hover:bg-slate-800"
+                >
+                  Preview website
+                </a>
+              </div>
+            </form>
           </section>
         )}
 

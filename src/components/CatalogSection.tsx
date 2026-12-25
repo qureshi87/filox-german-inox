@@ -176,7 +176,7 @@ export default function CatalogSection() {
     return localizedProducts.filter((product) => {
       const matchesQuery =
         normalizedQuery.length === 0 ||
-        `${product.name} ${product.description}`
+        `${product.name} ${product.description} ${getCatalogSku(product)}`
           .toLocaleLowerCase(locale)
           .includes(normalizedQuery);
       return matchesQuery;

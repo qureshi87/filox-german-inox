@@ -1,10 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0c0d0e;
-  --foreground: #f1f0ed;
-  --muted: #898b8d;
-  --line: rgba(255, 255, 255, 0.09);
+  --theme-page: #0c0d0e;
+  --theme-page-rgb: 12, 13, 14;
+  --theme-panel: #121314;
+  --theme-panel-raised: #191c1e;
+  --theme-text: #f1f0ed;
+  --theme-copy: #b8b8b5;
+  --theme-muted: #898b8d;
+  --theme-border: rgba(255, 255, 255, 0.09);
+  --theme-accent: #d4ae7f;
+  --theme-accent-rgb: 212, 174, 127;
+  --theme-accent-strong: #e4bb88;
+  --theme-highlight: #8fb7a5;
+  --theme-accent-contrast: #171615;
+  --background: var(--theme-page);
+  --foreground: var(--theme-text);
+  --muted: var(--theme-muted);
+  --line: var(--theme-border);
 }
 
 @theme inline {
@@ -946,4 +959,268 @@ a.contact-detail:hover strong { color: #e4bb88; }
 .lang-toggle button.is-active,
 .lang-toggle button:hover {
   color: #e4bb88;
+}
+
+html[data-site-theme="blue-white"] {
+  --theme-page: #f3f7fc;
+  --theme-page-rgb: 243, 247, 252;
+  --theme-panel: #ffffff;
+  --theme-panel-raised: #e7eff8;
+  --theme-text: #18324d;
+  --theme-copy: #415b73;
+  --theme-muted: #667c91;
+  --theme-border: rgba(24, 50, 77, 0.15);
+  --theme-accent: #2764b3;
+  --theme-accent-rgb: 39, 100, 179;
+  --theme-accent-strong: #174f98;
+  --theme-highlight: #25a4a0;
+  --theme-accent-contrast: #ffffff;
+}
+
+html[data-site-theme="forest"] {
+  --theme-page: #f3f7f4;
+  --theme-page-rgb: 243, 247, 244;
+  --theme-panel: #ffffff;
+  --theme-panel-raised: #e7f0e9;
+  --theme-text: #1e382c;
+  --theme-copy: #4a6355;
+  --theme-muted: #718477;
+  --theme-border: rgba(30, 56, 44, 0.15);
+  --theme-accent: #34775a;
+  --theme-accent-rgb: 52, 119, 90;
+  --theme-accent-strong: #245c43;
+  --theme-highlight: #83a997;
+  --theme-accent-contrast: #ffffff;
+}
+
+html[data-site-theme="burgundy"] {
+  --theme-page: #fbf6f3;
+  --theme-page-rgb: 251, 246, 243;
+  --theme-panel: #ffffff;
+  --theme-panel-raised: #f3e8e3;
+  --theme-text: #38262a;
+  --theme-copy: #685256;
+  --theme-muted: #89777a;
+  --theme-border: rgba(56, 38, 42, 0.15);
+  --theme-accent: #8b3e4a;
+  --theme-accent-rgb: 139, 62, 74;
+  --theme-accent-strong: #702c38;
+  --theme-highlight: #c0926b;
+  --theme-accent-contrast: #ffffff;
+}
+
+html[data-site-theme="blue-white"] .site-shell,
+html[data-site-theme="forest"] .site-shell,
+html[data-site-theme="burgundy"] .site-shell {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(var(--theme-accent-rgb), 0.08), transparent 44%),
+    var(--theme-page);
+  color: var(--theme-text);
+}
+
+html[data-site-theme="blue-white"] .hero-section,
+html[data-site-theme="forest"] .hero-section,
+html[data-site-theme="burgundy"] .hero-section {
+  background: linear-gradient(180deg, var(--theme-panel-raised), var(--theme-page) 84%);
+}
+
+html[data-site-theme="blue-white"] .about-page-background,
+html[data-site-theme="forest"] .about-page-background,
+html[data-site-theme="burgundy"] .about-page-background {
+  background: var(--theme-page);
+}
+
+html[data-site-theme="blue-white"] .hero-background-video,
+html[data-site-theme="forest"] .hero-background-video,
+html[data-site-theme="burgundy"] .hero-background-video {
+  opacity: 0.3;
+  filter: saturate(0.72) contrast(1.12);
+  mix-blend-mode: multiply;
+}
+
+html[data-site-theme="blue-white"] .about-page-background video,
+html[data-site-theme="forest"] .about-page-background video,
+html[data-site-theme="burgundy"] .about-page-background video {
+  opacity: 0.22;
+  filter: saturate(0.68) contrast(1.1);
+  mix-blend-mode: multiply;
+}
+
+html[data-site-theme="blue-white"] .about-page-background::after,
+html[data-site-theme="forest"] .about-page-background::after,
+html[data-site-theme="burgundy"] .about-page-background::after {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--theme-page-rgb), 0.52),
+    rgba(var(--theme-page-rgb), 0.32) 58%,
+    rgba(var(--theme-page-rgb), 0.66)
+  );
+}
+
+html[data-site-theme="blue-white"] :is(.site-header, .site-footer, .product-card, .product-dialog, .contact-inquiry, .contact-details-panel, .about-overview-block, .about-reason, .search-field, .thumbnail-button, .filox-chat-panel, .lang-toggle),
+html[data-site-theme="forest"] :is(.site-header, .site-footer, .product-card, .product-dialog, .contact-inquiry, .contact-details-panel, .about-overview-block, .about-reason, .search-field, .thumbnail-button, .filox-chat-panel, .lang-toggle),
+html[data-site-theme="burgundy"] :is(.site-header, .site-footer, .product-card, .product-dialog, .contact-inquiry, .contact-details-panel, .about-overview-block, .about-reason, .search-field, .thumbnail-button, .filox-chat-panel, .lang-toggle) {
+  border-color: var(--theme-border);
+  background: var(--theme-panel);
+}
+
+html[data-site-theme="blue-white"] .site-header,
+html[data-site-theme="forest"] .site-header,
+html[data-site-theme="burgundy"] .site-header {
+  background: rgba(var(--theme-page-rgb), 0.92);
+  box-shadow: 0 16px 44px rgba(var(--theme-page-rgb), 0.16);
+}
+
+html[data-site-theme="blue-white"] .footer-logo,
+html[data-site-theme="forest"] .footer-logo,
+html[data-site-theme="burgundy"] .footer-logo {
+  filter: brightness(0) saturate(100%) opacity(0.78);
+}
+
+html[data-site-theme="blue-white"] :is(.product-card:hover, .thumbnail-button.is-active, .thumbnail-button:hover),
+html[data-site-theme="forest"] :is(.product-card:hover, .thumbnail-button.is-active, .thumbnail-button:hover),
+html[data-site-theme="burgundy"] :is(.product-card:hover, .thumbnail-button.is-active, .thumbnail-button:hover) {
+  background: var(--theme-panel-raised);
+}
+
+html[data-site-theme="blue-white"] :is(.product-image-wrap, .product-dialog-image-wrap),
+html[data-site-theme="forest"] :is(.product-image-wrap, .product-dialog-image-wrap),
+html[data-site-theme="burgundy"] :is(.product-image-wrap, .product-dialog-image-wrap) {
+  border-color: var(--theme-border);
+  background:
+    radial-gradient(ellipse at 50% 39%, rgba(var(--theme-accent-rgb), 0.12), transparent 62%),
+    linear-gradient(145deg, var(--theme-panel-raised), var(--theme-panel) 72%);
+}
+
+html[data-site-theme="blue-white"] .product-dialog,
+html[data-site-theme="forest"] .product-dialog,
+html[data-site-theme="burgundy"] .product-dialog {
+  background:
+    radial-gradient(ellipse at 86% 0%, rgba(var(--theme-accent-rgb), 0.1), transparent 40%),
+    var(--theme-panel);
+  color: var(--theme-text);
+  box-shadow: 0 24px 90px rgba(var(--theme-page-rgb), 0.3);
+}
+
+html[data-site-theme="blue-white"] .contact-details-panel,
+html[data-site-theme="forest"] .contact-details-panel,
+html[data-site-theme="burgundy"] .contact-details-panel {
+  background:
+    radial-gradient(ellipse at 10% 0%, rgba(var(--theme-accent-rgb), 0.1), transparent 54%),
+    linear-gradient(145deg, var(--theme-panel-raised), var(--theme-panel) 70%);
+}
+
+html[data-site-theme="blue-white"] :is(.inline-order-form input, .inline-order-form textarea, .inquiry-field input, .inquiry-field textarea, .filox-chat-input-row input),
+html[data-site-theme="forest"] :is(.inline-order-form input, .inline-order-form textarea, .inquiry-field input, .inquiry-field textarea, .filox-chat-input-row input),
+html[data-site-theme="burgundy"] :is(.inline-order-form input, .inline-order-form textarea, .inquiry-field input, .inquiry-field textarea, .filox-chat-input-row input) {
+  border-color: var(--theme-border);
+  background: var(--theme-panel-raised);
+  color: var(--theme-text);
+}
+
+html[data-site-theme="blue-white"] :is(.header-cta, .product-quantity-control, .product-quantity-control button, .inline-order-secondary, .footer-social-link, .filox-chat-header, .filox-chat-input-row, .lang-toggle),
+html[data-site-theme="forest"] :is(.header-cta, .product-quantity-control, .product-quantity-control button, .inline-order-secondary, .footer-social-link, .filox-chat-header, .filox-chat-input-row, .lang-toggle),
+html[data-site-theme="burgundy"] :is(.header-cta, .product-quantity-control, .product-quantity-control button, .inline-order-secondary, .footer-social-link, .filox-chat-header, .filox-chat-input-row, .lang-toggle) {
+  border-color: var(--theme-border);
+  background: var(--theme-panel-raised);
+}
+
+html[data-site-theme="blue-white"] .site-shell :is(h1, h2, h3, h4, strong, .brand-name, .header-nav, .hero-count, .switcher-heading, .catalog-results, .product-price, .contact-detail strong, .footer-contact > a, .product-dialog-counter, .product-quantity-control output),
+html[data-site-theme="forest"] .site-shell :is(h1, h2, h3, h4, strong, .brand-name, .header-nav, .hero-count, .switcher-heading, .catalog-results, .product-price, .contact-detail strong, .footer-contact > a, .product-dialog-counter, .product-quantity-control output),
+html[data-site-theme="burgundy"] .site-shell :is(h1, h2, h3, h4, strong, .brand-name, .header-nav, .hero-count, .switcher-heading, .catalog-results, .product-price, .contact-detail strong, .footer-contact > a, .product-dialog-counter, .product-quantity-control output) {
+  color: var(--theme-text);
+}
+
+html[data-site-theme="blue-white"] .site-shell :is(.brand-name span, .hero-copy h1 span:last-child, .hero-description, .hero-note, .hero-trust, .count-label, .thumbnail-button, .section-topline, .catalog-intro, .results-count, .price-note, .product-number, .product-card-trigger > p, .product-dialog-details > p, .product-dialog-price > span, .product-quantity-label, .product-quantity-total, .order-notice, .empty-state, .catalog-disclaimer, .about-lede, .about-overview-block > p, .about-reason p, .contact-hero > p, .contact-details-intro, .contact-detail-label, .contact-details-note, .inquiry-intro, .inquiry-field, .inquiry-field > span, .inquiry-note, .footer-brand > p, .quality-note, .footer-bottom, .footer-label),
+html[data-site-theme="forest"] .site-shell :is(.brand-name span, .hero-copy h1 span:last-child, .hero-description, .hero-note, .hero-trust, .count-label, .thumbnail-button, .section-topline, .catalog-intro, .results-count, .price-note, .product-number, .product-card-trigger > p, .product-dialog-details > p, .product-dialog-price > span, .product-quantity-label, .product-quantity-total, .order-notice, .empty-state, .catalog-disclaimer, .about-lede, .about-overview-block > p, .about-reason p, .contact-hero > p, .contact-details-intro, .contact-detail-label, .contact-details-note, .inquiry-intro, .inquiry-field, .inquiry-field > span, .inquiry-note, .footer-brand > p, .quality-note, .footer-bottom, .footer-label),
+html[data-site-theme="burgundy"] .site-shell :is(.brand-name span, .hero-copy h1 span:last-child, .hero-description, .hero-note, .hero-trust, .count-label, .thumbnail-button, .section-topline, .catalog-intro, .results-count, .price-note, .product-number, .product-card-trigger > p, .product-dialog-details > p, .product-dialog-price > span, .product-quantity-label, .product-quantity-total, .order-notice, .empty-state, .catalog-disclaimer, .about-lede, .about-overview-block > p, .about-reason p, .contact-hero > p, .contact-details-intro, .contact-detail-label, .contact-details-note, .inquiry-intro, .inquiry-field, .inquiry-field > span, .inquiry-note, .footer-brand > p, .quality-note, .footer-bottom, .footer-label) {
+  color: var(--theme-copy);
+}
+
+html[data-site-theme="blue-white"] .site-shell :is(.eyebrow, .section-kicker, .header-nav a:hover, .footer-bottom a:hover, .whatsapp-icon, .brand-mark-fallback, .catalog-heading-row h2 span, .product-card-sku, .product-card-bottom a, .product-dialog-header, .product-dialog-kicker, .product-dialog-sku, .product-dialog-price strong, .product-quantity-control button, .inline-order-secondary, .about-hero h1 span, .about-section-heading h2 span, .about-reason > span, .contact-hero h1 span, .contact-panel-kicker, .contact-details-panel h2 span, .contact-inquiry-form-panel h2 span, .contact-details-note span, .contact-social-label, .footer-label, .quality-note span),
+html[data-site-theme="forest"] .site-shell :is(.eyebrow, .section-kicker, .header-nav a:hover, .footer-bottom a:hover, .whatsapp-icon, .brand-mark-fallback, .catalog-heading-row h2 span, .product-card-sku, .product-card-bottom a, .product-dialog-header, .product-dialog-kicker, .product-dialog-sku, .product-dialog-price strong, .product-quantity-control button, .inline-order-secondary, .about-hero h1 span, .about-section-heading h2 span, .about-reason > span, .contact-hero h1 span, .contact-panel-kicker, .contact-details-panel h2 span, .contact-inquiry-form-panel h2 span, .contact-details-note span, .contact-social-label, .footer-label, .quality-note span),
+html[data-site-theme="burgundy"] .site-shell :is(.eyebrow, .section-kicker, .header-nav a:hover, .footer-bottom a:hover, .whatsapp-icon, .brand-mark-fallback, .catalog-heading-row h2 span, .product-card-sku, .product-card-bottom a, .product-dialog-header, .product-dialog-kicker, .product-dialog-sku, .product-dialog-price strong, .product-quantity-control button, .inline-order-secondary, .about-hero h1 span, .about-section-heading h2 span, .about-reason > span, .contact-hero h1 span, .contact-panel-kicker, .contact-details-panel h2 span, .contact-inquiry-form-panel h2 span, .contact-details-note span, .contact-social-label, .footer-label, .quality-note span) {
+  color: var(--theme-accent);
+}
+
+html[data-site-theme="blue-white"] .site-shell :is(.product-number, .about-reason > span, .contact-social-label, .quality-note span),
+html[data-site-theme="forest"] .site-shell :is(.product-number, .about-reason > span, .contact-social-label, .quality-note span),
+html[data-site-theme="burgundy"] .site-shell :is(.product-number, .about-reason > span, .contact-social-label, .quality-note span) {
+  color: var(--theme-highlight);
+}
+
+html[data-site-theme="blue-white"] .site-shell :is(.button-primary, .product-order-button),
+html[data-site-theme="forest"] .site-shell :is(.button-primary, .product-order-button),
+html[data-site-theme="burgundy"] .site-shell :is(.button-primary, .product-order-button) {
+  border-color: var(--theme-accent);
+  background: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+}
+
+html[data-site-theme="blue-white"] .site-shell :is(.header-cta, .product-dialog-close),
+html[data-site-theme="forest"] .site-shell :is(.header-cta, .product-dialog-close),
+html[data-site-theme="burgundy"] .site-shell :is(.header-cta, .product-dialog-close) {
+  color: var(--theme-text);
+}
+
+html[data-site-theme="blue-white"] .product-order-button,
+html[data-site-theme="forest"] .product-order-button,
+html[data-site-theme="burgundy"] .product-order-button {
+  background: linear-gradient(105deg, var(--theme-accent), var(--theme-accent-strong));
+}
+
+html[data-site-theme="blue-white"] :is(.product-card-bottom a, .header-cta, .inline-order-secondary, .filox-chat-toggle, .filox-chat-input-row button):hover,
+html[data-site-theme="forest"] :is(.product-card-bottom a, .header-cta, .inline-order-secondary, .filox-chat-toggle, .filox-chat-input-row button):hover,
+html[data-site-theme="burgundy"] :is(.product-card-bottom a, .header-cta, .inline-order-secondary, .filox-chat-toggle, .filox-chat-input-row button):hover {
+  border-color: var(--theme-accent);
+  background-color: color-mix(in srgb, var(--theme-accent) 12%, var(--theme-panel));
+}
+
+html[data-site-theme="blue-white"] .filox-chat-panel,
+html[data-site-theme="forest"] .filox-chat-panel,
+html[data-site-theme="burgundy"] .filox-chat-panel {
+  border-color: var(--theme-border);
+  background: var(--theme-panel);
+}
+
+html[data-site-theme="blue-white"] .filox-chat-toggle,
+html[data-site-theme="forest"] .filox-chat-toggle,
+html[data-site-theme="burgundy"] .filox-chat-toggle {
+  border-color: var(--theme-accent);
+  background: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+}
+
+html[data-site-theme="blue-white"] :is(.filox-chat-header strong, .filox-chat-input-row input, .filox-chat-bubble.is-assistant, .filox-chat-bubble.is-typing, .lang-toggle button),
+html[data-site-theme="forest"] :is(.filox-chat-header strong, .filox-chat-input-row input, .filox-chat-bubble.is-assistant, .filox-chat-bubble.is-typing, .lang-toggle button),
+html[data-site-theme="burgundy"] :is(.filox-chat-header strong, .filox-chat-input-row input, .filox-chat-bubble.is-assistant, .filox-chat-bubble.is-typing, .lang-toggle button) {
+  color: var(--theme-text);
+}
+
+html[data-site-theme="blue-white"] :is(.filox-chat-header, .filox-chat-messages, .filox-chat-input-row, .lang-toggle),
+html[data-site-theme="forest"] :is(.filox-chat-header, .filox-chat-messages, .filox-chat-input-row, .lang-toggle),
+html[data-site-theme="burgundy"] :is(.filox-chat-header, .filox-chat-messages, .filox-chat-input-row, .lang-toggle) {
+  border-color: var(--theme-border);
+  background: var(--theme-panel-raised);
+}
+
+html[data-site-theme="blue-white"] .filox-chat-bubble.is-assistant,
+html[data-site-theme="forest"] .filox-chat-bubble.is-assistant,
+html[data-site-theme="burgundy"] .filox-chat-bubble.is-assistant {
+  border-color: var(--theme-border);
+  background: var(--theme-panel-raised);
+}
+
+html[data-site-theme="blue-white"] :is(.filox-chat-bubble.is-user, .filox-chat-input-row button, .lang-toggle button.is-active),
+html[data-site-theme="forest"] :is(.filox-chat-bubble.is-user, .filox-chat-input-row button, .lang-toggle button.is-active),
+html[data-site-theme="burgundy"] :is(.filox-chat-bubble.is-user, .filox-chat-input-row button, .lang-toggle button.is-active) {
+  border-color: var(--theme-accent);
+  background: var(--theme-accent);
+  color: var(--theme-accent-contrast);
+}
+
+html[data-site-theme="blue-white"] .filox-chat-header span,
+html[data-site-theme="forest"] .filox-chat-header span,
+html[data-site-theme="burgundy"] .filox-chat-header span {
+  color: var(--theme-accent);
 }
