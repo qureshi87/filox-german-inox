@@ -28,13 +28,13 @@ async function notifyChatStart(params: {
       body: JSON.stringify({
         from: fromEmail,
         to: [brand.email],
-        subject: `FILOX AI Chat Alert (${params.sessionId.slice(0, 8)})`,
+        subject: `Filox Assistant Chat Alert (${params.sessionId.slice(0, 8)})`,
         text: [
           `Session: ${params.sessionId}`,
           `Language: ${params.lang}`,
           "",
           `Visitor: ${params.userMessage}`,
-          `AI Reply: ${params.reply}`,
+          `Filox Assistant Reply: ${params.reply}`,
         ].join("\n"),
       }),
     });
@@ -73,8 +73,9 @@ export async function POST(req: Request) {
       .join("\n");
 
     const systemInstruction = `
-You are the helpful, professional sales assistant for FILOX German Inox (dental & surgical instruments supplier).
-Location: Sialkot, Pakistan (serving Mexico / Chihuahua buyers & global clients).
+You are Filox Assistant, the helpful, professional B2B sales assistant for FILOX German Inox (dental & surgical instruments supplier).
+Manufacturing: Sialkot, Pakistan.
+Office & Sales: Chihuahua, Mexico (CP 31000).
 WhatsApp: ${brand.whatsappDisplay}
 Email: ${brand.email}
 
