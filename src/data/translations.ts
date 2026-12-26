@@ -64,10 +64,10 @@ export const translations = {
         "Preguntas sobre productos, disponibilidad, pedidos o OEM — estamos listos para ayudarle.",
     },
     chat: {
-      title: "Asistente FILOX",
+      title: "Filox Assistant",
       subtitle: "En línea · Ayuda del catálogo dental",
       welcome:
-        "¡Hola! Bienvenido a FILOX German Inox. Pregúnteme sobre nuestros instrumentos dentales, precios estimados en MXN o cotizaciones OEM.",
+        "¡Hola! Soy Filox Assistant, bienvenido a FILOX German Inox. Pregúnteme sobre nuestros instrumentos dentales, precios estimados en MXN o cotizaciones OEM.",
       placeholder: "Pregunte sobre productos o precios...",
       typing: "Escribiendo...",
       errorFallback:
@@ -135,10 +135,10 @@ export const translations = {
         "Product questions, availability, orders, or OEM enquiries — we’re ready to help.",
     },
     chat: {
-      title: "FILOX Assistant",
+      title: "Filox Assistant",
       subtitle: "Online · Dental Catalog Helper",
       welcome:
-        "Hello! Welcome to FILOX German Inox. Ask me about our dental instruments, estimated MXN prices, or OEM quotes.",
+        "Hello! I'm Filox Assistant, welcome to FILOX German Inox. Ask me about our dental instruments, estimated MXN prices, or OEM quotes.",
       placeholder: "Ask about products or prices...",
       typing: "Typing...",
       errorFallback:
