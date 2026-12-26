@@ -99,17 +99,17 @@ export default function ChatWidget() {
         <div
           className="filox-chat-panel"
           role="dialog"
-          aria-label={t.chat.title}
+          aria-label="Filox Assistant"
         >
           <div className="filox-chat-header">
             <div>
-              <strong>{t.chat.title}</strong>
+              <strong>Filox Assistant</strong>
               <span>{t.chat.subtitle}</span>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close chat"
+              aria-label={lang === "es" ? "Cerrar chat" : "Close chat"}
             >
               ×
             </button>
@@ -153,7 +153,9 @@ export default function ChatWidget() {
           type="button"
           className="filox-chat-toggle"
           onClick={() => setOpen(true)}
-          aria-label="Open FILOX AI Assistant"
+          aria-label={
+            lang === "es" ? "Abrir Filox Assistant" : "Open Filox Assistant"
+          }
         >
           AI
         </button>
