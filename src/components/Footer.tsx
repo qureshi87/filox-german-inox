@@ -66,16 +66,21 @@ export default function Footer() {
                 <path d="M8.2 7.8c.2-.5.4-.5.7-.5h.5c.2 0 .4.1.5.4l.8 1.8c.1.2.1.4 0 .6l-.5.7c-.2.2-.2.4 0 .6.4.7 1.1 1.4 1.8 1.8.2.1.4.1.6-.1l.7-.8c.2-.2.4-.2.6-.1l1.7.8c.3.1.4.3.4.5 0 .3-.2 1.1-.7 1.5-.5.5-1.2.7-2 .5-1-.2-2.2-.8-3.5-2-1.1-1-2-2.3-2.2-3.3-.2-.9 0-1.6.6-2.4Z" />
               </svg>
             </a>
-            <span
-              className="footer-social-link footer-social-facebook is-unavailable"
-              role="img"
-              aria-label="Facebook profile link not configured"
-              title="Facebook profile link not configured"
+            <a
+              className="footer-social-link footer-social-facebook"
+              href="https://www.facebook.com/filoxgermaninox/"
+              target="_blank"
+              rel="noreferrer"
+              aria-label={
+                lang === "es"
+                  ? "Seguir a FILOX en Facebook"
+                  : "Follow FILOX on Facebook"
+              }
             >
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M13.5 21v-8h2.7l.4-3h-3.1V8.1c0-.9.3-1.5 1.6-1.5h1.7V3.9c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.5-4 4.2V10H7.7v3h2.7v8h3.1Z" />
               </svg>
-            </span>
+            </a>
             <a
               className="footer-social-link footer-social-instagram"
               href="https://www.instagram.com/filoxgermaninox/"
